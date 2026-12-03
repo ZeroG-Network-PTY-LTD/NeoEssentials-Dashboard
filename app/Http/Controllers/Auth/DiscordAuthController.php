@@ -113,7 +113,10 @@ class DiscordAuthController extends Controller
             ]);
         }
 
-        $user->forceFill(['discord_id' => $discordId])->save();
+        $user->forceFill(array_merge(
+            ['discord_id' => $discordId],
+            $this->resolveMinecraftLink($discordId),
+        ))->save();
 
         Auth::login($user, remember: true);
 
@@ -134,9 +137,36 @@ class DiscordAuthController extends Controller
                 'That Discord account is already linked to a different dashboard account.');
         }
 
-        $user->forceFill(['discord_id' => $discordId])->save();
+        $user->forceFill(array_merge(
+            ['discord_id' => $discordId],
+            $this->resolveMinecraftLink($discordId),
+        ))->save();
 
         return redirect()->route('profile.edit')->with('success', 'Discord account connected.');
+    }
+
+    /**
+     * Resolve this Discord identity to a Minecraft account via the mod's own
+     * /api/discord/link-lookup, so mc_uuid/mc_username get populated automatically for anyone
+     * who already linked in-game — same end result the config/migration/User comments already
+     * describe. Returns an empty array (leaves mc_uuid/mc_username untouched) if the mod has
+     * no link yet or isn't reachable; the manual in-game link-code flow
+     * (ProfileController::minecraftLinkStatus) remains the fallback for those accounts.
+     */
+    private function resolveMinecraftLink(string $discordId): array
+    {
+        try {
+            $link = $this->mc->discordLinkLookup($discordId);
+        } catch (\Throwable $e) {
+            Log::warning('Mod API unreachable during Discord link-lookup', ['error' => $e->getMessage()]);
+            return [];
+        }
+
+        if ($link === null) {
+            return [];
+        }
+
+        return $link;
     }
 
     /** Shared "is Discord login enabled at all" gate for both redirect() and connect(). */

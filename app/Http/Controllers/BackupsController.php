@@ -79,9 +79,9 @@ class BackupsController extends Controller
             return response($e->getMessage(), 502);
         }
 
-        // $name is a route parameter under attacker control (any logged-in user, not just
-        // backups.manage - see route comment); an embedded '"' could break out of the quoted
-        // filename, so escape it and encode via RFC 5987 rather than trusting it raw in a header.
+        // $name is a route parameter; it's gated behind can:backups.manage (see route
+        // definition), but an embedded '"' could still break out of the quoted filename,
+        // so escape it and encode via RFC 5987 rather than trusting it raw in a header.
         $safeName = str_replace('"', '', $name);
         $encodedName = rawurlencode("{$name}.zip");
 

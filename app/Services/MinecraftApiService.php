@@ -782,6 +782,27 @@ class MinecraftApiService
         return $this->post('api/discord/auth-config', $config);
     }
 
+    /**
+     * Reverse lookup for "Login with Discord": given a real Discord snowflake ID (from this
+     * app's own Socialite OAuth2 exchange, never the mod's bot integration), resolve the
+     * Minecraft account already linked to it in-game, if any. Returns null when the mod has
+     * no link for this Discord ID yet (a brand-new Discord identity) — callers should leave
+     * mc_uuid/mc_username null in that case and fall back to the manual in-game link-code flow.
+     */
+    public function discordLinkLookup(string $discordId): ?array
+    {
+        $data = $this->get('api/discord/link-lookup', ['discordId' => $discordId]);
+
+        if (! ($data['linked'] ?? false)) {
+            return null;
+        }
+
+        return [
+            'mc_uuid' => $data['minecraftUuid'] ?? null,
+            'mc_username' => $data['minecraftUsername'] ?? null,
+        ];
+    }
+
     // --- Permissions (PermissionEndpoint — GET is open to any logged-in
     // account, every write requires the mod's own admin session, so all
     // mutation methods here are only ever called from gated controller
@@ -1199,6 +1220,12 @@ class MinecraftApiService
             // the online-players list — works for `leave` and any historical event
             // whose player has since disconnected, not just currently-online ones.
             $username = str_contains($message, ' ') ? strstr($message, ' ', true) : $message;
+            // Chat messages are formatted "<name>: <text>" - the colon lands immediately
+            // before the space we split on, so strip it or every chat row's username
+            // comes out as "Steve:" and doubles up with the ": " already in $message.
+            if (str_ends_with($username, ':')) {
+                $username = substr($username, 0, -1);
+            }
 
             $entries[] = [
                 'timestamp' => (int) round(($e['timestamp'] ?? 0) / 1000), // ms -> seconds
@@ -1240,6 +1267,50 @@ class MinecraftApiService
         $this->markReachable(true);
 
         return $response->json() ?? ['success' => false];
+    }
+
+    /**
+     * Change a mod-linked account's own password on the mod side, keeping it in sync with
+     * the local copy PasswordController also updates. The mod's /api/auth/change-password
+     * (see AuthenticationHandler::handleChangePassword in the mod repo) is session-cookie
+     * gated, not the paired service API key used everywhere else in this class — it only
+     * ever acts on "whoever is logged into this session," which is exactly what we want here
+     * (it also re-verifies $oldPassword itself), but it means we can't just reuse request()'s
+     * Bearer-token client. So this logs in fresh via authenticateUser() to mint a one-off
+     * session, then spends it immediately as a Cookie on the change-password call itself.
+     *
+     * @throws MinecraftApiUnreachableException if the mod API can't be reached at all
+     * @throws RuntimeException if the mod rejects the old password or the change itself
+     */
+    public function changePassword(string $modUsername, string $oldPassword, string $newPassword): array
+    {
+        $login = $this->authenticateUser($modUsername, $oldPassword);
+
+        if (! ($login['success'] ?? false) || empty($login['sessionId'])) {
+            throw new RuntimeException($login['error'] ?? 'Minecraft API rejected the current password.');
+        }
+
+        try {
+            $response = Http::timeout($this->timeout)
+                ->withHeaders(['Cookie' => "sessionId={$login['sessionId']}"])
+                ->post("{$this->baseUrl}/api/auth/change-password", [
+                    'oldPassword' => $oldPassword,
+                    'newPassword' => $newPassword,
+                ]);
+        } catch (\Throwable $e) {
+            Log::warning('Minecraft API unreachable during password change', ['username' => $modUsername, 'error' => $e->getMessage()]);
+            $this->markReachable(false);
+            throw new MinecraftApiUnreachableException('Could not reach the Minecraft server API to change the password.');
+        }
+
+        $this->markReachable(true);
+
+        $body = $response->json() ?? [];
+        if ($response->failed() || ! ($body['success'] ?? false)) {
+            throw new RuntimeException($body['error'] ?? "Minecraft API returned an error ({$response->status()}).");
+        }
+
+        return $body;
     }
 
     // --- internals ---------------------------------------------------

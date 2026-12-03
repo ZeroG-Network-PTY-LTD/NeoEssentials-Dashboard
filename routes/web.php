@@ -249,12 +249,13 @@ Route::middleware(['auth', 'verified', 'account.linked'])->prefix('dashboard')->
             Route::delete('/permissions/aliases/{alias}', [PermissionsController::class, 'destroyAlias'])->name('permissions.aliases.destroy');
         });
 
-        // Status/list/file-browsing readable by any logged-in account; every write
-        // (create/restore/delete/cloud config/upload) requires can:backups.manage,
-        // mirroring BackupEndpoint/CloudStorageEndpoint's own admin-only mutations.
+        // Listing is readable by any logged-in account; downloading a backup's actual
+        // contents, and every write (create/restore/delete/cloud config/upload), requires
+        // can:backups.manage, mirroring BackupEndpoint/CloudStorageEndpoint's own
+        // admin-only mutations.
         Route::get('/backups', [BackupsController::class, 'index'])->name('backups.index');
-        Route::get('/backups/{name}/download', [BackupsController::class, 'download'])->name('backups.download');
         Route::middleware('can:backups.manage')->group(function () {
+            Route::get('/backups/{name}/download', [BackupsController::class, 'download'])->name('backups.download');
             Route::post('/backups', [BackupsController::class, 'store'])->name('backups.store');
             Route::post('/backups/restore', [BackupsController::class, 'restore'])->name('backups.restore');
             Route::post('/backups/cloud/dropbox/config', [BackupsController::class, 'configureDropbox'])->name('backups.cloud.dropbox.config');

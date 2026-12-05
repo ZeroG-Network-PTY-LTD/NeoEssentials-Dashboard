@@ -129,6 +129,9 @@ export default function PlayerManagementPanel({ username, activeTab, canSeeRepor
   const [speedType, setSpeedType] = useState<'walk' | 'fly'>('walk');
   const [nicknameInput, setNicknameInput] = useState('');
   const [teleportTarget, setTeleportTarget] = useState('');
+  const [teleportX, setTeleportX] = useState('');
+  const [teleportY, setTeleportY] = useState('');
+  const [teleportZ, setTeleportZ] = useState('');
 
   const [giveItemId, setGiveItemId] = useState('');
   const [giveAmount, setGiveAmount] = useState('1');
@@ -278,6 +281,15 @@ export default function PlayerManagementPanel({ username, activeTab, canSeeRepor
     const target = teleportTarget.trim();
     if (!target) return;
     runAction(`Teleported to ${target}.`, () => apiFetch(r('teleport'), 'POST', { targetUsername: target }), () => setTeleportTarget(''));
+  };
+
+  const doTeleportToCoords = (e: FormEvent) => {
+    e.preventDefault();
+    const x = parseFloat(teleportX);
+    const y = parseFloat(teleportY);
+    const z = parseFloat(teleportZ);
+    if (Number.isNaN(x) || Number.isNaN(y) || Number.isNaN(z)) return;
+    runAction(`Teleported to ${x}, ${y}, ${z}.`, () => apiFetch(r('teleport'), 'POST', { x, y, z }));
   };
 
   const toggleFreeze = () =>
@@ -617,6 +629,34 @@ export default function PlayerManagementPanel({ username, activeTab, canSeeRepor
               className="flex-1 font-data text-[13px] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] rounded-[6px] px-2.5 py-1.5 outline-none focus:border-[var(--mc-cyan-400)]"
             />
             <button type="submit" disabled={busy || !lookup.online} className="text-[12px] px-2.5 py-1.5 rounded-[6px] border border-[var(--mc-border-strong)] hover:bg-[var(--mc-bg-surface-raised)] disabled:opacity-50 transition-colors">
+              Teleport
+            </button>
+          </form>
+
+          <div className="text-[11px] text-[var(--mc-text-muted)] mt-3 mb-1.5">Teleport to coordinates</div>
+          <form onSubmit={doTeleportToCoords} className="flex gap-1.5">
+            <input
+              value={teleportX}
+              onChange={(e) => setTeleportX(e.target.value)}
+              placeholder="X"
+              inputMode="decimal"
+              className="w-16 font-data text-[13px] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] rounded-[6px] px-2.5 py-1.5 outline-none focus:border-[var(--mc-cyan-400)]"
+            />
+            <input
+              value={teleportY}
+              onChange={(e) => setTeleportY(e.target.value)}
+              placeholder="Y"
+              inputMode="decimal"
+              className="w-16 font-data text-[13px] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] rounded-[6px] px-2.5 py-1.5 outline-none focus:border-[var(--mc-cyan-400)]"
+            />
+            <input
+              value={teleportZ}
+              onChange={(e) => setTeleportZ(e.target.value)}
+              placeholder="Z"
+              inputMode="decimal"
+              className="w-16 font-data text-[13px] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] rounded-[6px] px-2.5 py-1.5 outline-none focus:border-[var(--mc-cyan-400)]"
+            />
+            <button type="submit" disabled={busy || !lookup.online} className="flex-1 text-[12px] px-2.5 py-1.5 rounded-[6px] border border-[var(--mc-border-strong)] hover:bg-[var(--mc-bg-surface-raised)] disabled:opacity-50 transition-colors">
               Teleport
             </button>
           </form>

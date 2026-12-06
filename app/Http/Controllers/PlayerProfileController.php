@@ -185,6 +185,19 @@ class PlayerProfileController extends Controller
 
     public function teleport(Request $request, string $username): JsonResponse
     {
+        if ($request->has('x')) {
+            $data = $request->validate([
+                'x' => ['required', 'numeric'],
+                'y' => ['required', 'numeric'],
+                'z' => ['required', 'numeric'],
+                'world' => ['nullable', 'string'],
+            ]);
+            $payload = ['x' => (float) $data['x'], 'y' => (float) $data['y'], 'z' => (float) $data['z']];
+            if (!empty($data['world'])) {
+                $payload['world'] = $data['world'];
+            }
+            return $this->attemptJson(fn () => $this->mc->teleportPlayer($username, $payload), "Teleported to {$data['x']}, {$data['y']}, {$data['z']}.");
+        }
         $data = $request->validate(['targetUsername' => ['required', 'string']]);
         return $this->attemptJson(fn () => $this->mc->teleportPlayer($username, ['targetUsername' => $data['targetUsername']]), "Teleported to {$data['targetUsername']}.");
     }

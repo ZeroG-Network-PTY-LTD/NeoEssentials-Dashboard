@@ -115,7 +115,7 @@ function PlayerPreview({
   return (
     <div className="text-[14px]">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-        <PlayerHead uuid={uuid} size={24} />
+        <PlayerHead uuid={uuid} size={24} name={username} />
         <span className="callsign">{username}</span>
         <Presence online={online} />
         {!online && lastSeen && <span className="readout text-ink-2">Last seen {lastSeen}</span>}
@@ -288,7 +288,7 @@ export default function Players({ players, offlinePlayers, lookupQuery, lookupRe
                 >
                   <td>
                     <div className="flex min-w-0 items-center gap-2.5">
-                      <PlayerHead uuid={p.uuid} size={20} />
+                      <PlayerHead uuid={p.uuid} name={p.username} size={20} />
                       <span className="callsign cell-ellipsis">{p.username}</span>
                     </div>
                   </td>
@@ -354,7 +354,7 @@ export default function Players({ players, offlinePlayers, lookupQuery, lookupRe
                   onClick={() => setExpandedUuid((cur) => (cur === p.uuid ? null : p.uuid))}
                   className="cursor-pointer items-center hover:bg-panel-2"
                 >
-                  <PlayerHead uuid={p.uuid} size={20} className="grayscale" />
+                  <PlayerHead uuid={p.uuid} name={p.username} size={20} className="grayscale" />
                   <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
                     <span className="callsign">{p.username}</span>
                     <Presence online={false} compact />
@@ -415,7 +415,7 @@ export default function Players({ players, offlinePlayers, lookupQuery, lookupRe
           <div className="dialog w-80 max-w-full" onClick={(e) => e.stopPropagation()}>
             <div className="dialog-head items-center">
               <div className="flex min-w-0 items-center gap-2.5">
-                <PlayerHead uuid={selected.uuid} size={28} />
+                <PlayerHead uuid={selected.uuid} name={selected.username} size={28} />
                 <h2 className="section-title truncate">{selected.username}</h2>
               </div>
               <Uuid value={selected.uuid} className="text-[12px]" />

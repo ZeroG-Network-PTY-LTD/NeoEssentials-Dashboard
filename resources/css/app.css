@@ -512,6 +512,15 @@
     border-radius: 0;
     image-rendering: pixelated;
   }
+  /* No avatar (no UUID or it failed to load): the player's initial in mono. */
+  .head-frame > .head-frame-letter {
+    display: grid;
+    place-items: center;
+    font-family: var(--ff-mono);
+    font-weight: 600;
+    line-height: 1;
+    color: var(--ink-2);
+  }
   .skin-frame {
     position: relative;
     display: inline-flex;

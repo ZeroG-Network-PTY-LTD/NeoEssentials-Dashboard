@@ -516,7 +516,7 @@ export default function Permissions({ overview, groups, users, aliases, nodeCata
                         className={DISCLOSURE_BUTTON}
                       >
                         <Disclosure open={open} />
-                        <PlayerHead uuid={u.uuid} size={20} />
+                        <PlayerHead uuid={u.uuid} name={u.username} size={20} />
                         <Callsign>{u.username}</Callsign>
                         <span className="ml-auto flex items-center gap-3">
                           <span className="readout text-ink-2">
@@ -594,7 +594,7 @@ export default function Permissions({ overview, groups, users, aliases, nodeCata
                   ) : (
                     <div className="flex flex-col gap-4">
                       <div className="flex flex-wrap items-center gap-3">
-                        {lookupResult.uuid && <PlayerHead uuid={lookupResult.uuid} size={20} />}
+                        {lookupResult.uuid && <PlayerHead uuid={lookupResult.uuid} size={20} name={lookupResult.username} />}
                         <Callsign>{lookupResult.username}</Callsign>
                         <Presence online={!!lookupResult.online} />
                         <Select

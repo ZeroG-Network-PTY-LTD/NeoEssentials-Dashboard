@@ -289,7 +289,7 @@ export default function PublicLookup({
             actions={
                 auth.user ? (
                     <Link href={route('profile.edit')} className="account-link" title="Account settings">
-                        <PlayerHead uuid={auth.user.mc_uuid} size={20} />
+                        <PlayerHead uuid={auth.user.mc_uuid} name={auth.user.name} size={20} />
                         <span className="max-w-[16ch] truncate">{auth.user.name}</span>
                     </Link>
                 ) : (

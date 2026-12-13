@@ -169,7 +169,7 @@ export default function DashboardLayout({ children }: PropsWithChildren) {
   const account = (
     <div className="flex flex-col gap-3">
       <Link href={route('profile.edit')} className="account-link -mx-1 self-start" title="Account settings">
-        <PlayerHead uuid={user.mc_uuid} size={28} />
+        <PlayerHead uuid={user.mc_uuid} name={user.name} size={28} />
         <span className="min-w-0">
           <span className="block truncate text-[14px] font-semibold text-ink">{user.name}</span>
           <span className="code-micro block text-ink-2">{roleCode(user.role)} · {user.role}</span>
@@ -223,7 +223,7 @@ export default function DashboardLayout({ children }: PropsWithChildren) {
         <div className="hidden items-center gap-4 sm:flex">{status}</div>
         <span className="nav-sep hidden lg:block" aria-hidden="true" />
         <Link href={route('profile.edit')} className="account-link hidden lg:inline-flex" title="Account settings">
-          <PlayerHead uuid={user.mc_uuid} size={20} />
+          <PlayerHead uuid={user.mc_uuid} name={user.name} size={20} />
           <span className="max-w-[16ch] truncate">{user.name}</span>
         </Link>
       </SiteHeader>

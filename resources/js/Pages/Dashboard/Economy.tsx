@@ -123,7 +123,7 @@ export default function Economy({ stats }: Props) {
                       <td className={`num ${i === 0 ? 'text-accent' : 'text-ink-2'}`}>#{i + 1}</td>
                       <td>
                         <div className="flex items-center gap-2.5">
-                          <PlayerHead uuid={entry.uuid} size={20} />
+                          <PlayerHead uuid={entry.uuid} name={entry.username} size={20} />
                           <Link href={route('lookup', { player: entry.username })} className="callsign hover:text-link hover:underline">
                             {entry.username}
                           </Link>
@@ -172,7 +172,7 @@ export default function Economy({ stats }: Props) {
                 <Notice tone="err" code="ERR · 404">{lookupResult.message ?? 'Player not found.'}</Notice>
               ) : (
                 <div className="well flex flex-wrap items-center gap-x-2.5 gap-y-1.5 !p-3 text-[14px]">
-                  <PlayerHead uuid={lookupResult.uuid} size={20} />
+                  <PlayerHead uuid={lookupResult.uuid} size={20} name={lookupResult.username} />
                   <span className="callsign">{lookupResult.username}</span>
                   <Presence online={!!lookupResult.online} compact />
                   <span className="mono ml-auto">

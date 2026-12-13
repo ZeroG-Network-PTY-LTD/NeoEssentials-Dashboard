@@ -134,7 +134,7 @@ export default function Overview({ status: initialStatus, players, apiReachable 
           <Rows>
             {players.slice(0, 6).map((p) => (
               <Row key={p.uuid} status="online" columns="auto minmax(0,1fr) auto" className="items-center">
-                <PlayerHead uuid={p.uuid} size={20} />
+                <PlayerHead uuid={p.uuid} name={p.username} size={20} />
                 <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
                   <span className="callsign">{p.username}</span>
                   <Presence online compact />

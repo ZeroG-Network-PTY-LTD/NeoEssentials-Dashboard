@@ -24,17 +24,15 @@ export default function Register() {
     };
 
     return (
-        <GuestLayout>
+        <GuestLayout label="REGISTER">
             <Head title="Register" />
 
-            <h1 className="font-display text-xl font-semibold text-[var(--mc-text-primary)]">
-                Create your account
-            </h1>
-            <p className="mt-1 text-sm text-[var(--mc-text-secondary)]">
+            <h1 className="page-title page-title--sm">Create your account</h1>
+            <p className="mt-2 text-ink-2">
                 Get access to your server's dashboard.
             </p>
 
-            <form onSubmit={submit} className="mt-6">
+            <form onSubmit={submit} className="mt-6 border-t border-rule pt-6">
                 <div>
                     <InputLabel htmlFor="name" value="Name" />
 
@@ -42,9 +40,10 @@ export default function Register() {
                         id="name"
                         name="name"
                         value={data.name}
-                        className="mt-1 block w-full"
+                        className="mt-1.5 block w-full"
                         autoComplete="name"
                         isFocused={true}
+                        aria-invalid={!!errors.name}
                         onChange={(e) => setData('name', e.target.value)}
                         required
                     />
@@ -52,7 +51,7 @@ export default function Register() {
                     <InputError message={errors.name} className="mt-2" />
                 </div>
 
-                <div className="mt-4">
+                <div className="mt-5">
                     <InputLabel htmlFor="email" value="Email" />
 
                     <TextInput
@@ -60,8 +59,9 @@ export default function Register() {
                         type="email"
                         name="email"
                         value={data.email}
-                        className="mt-1 block w-full"
+                        className="mt-1.5 block w-full"
                         autoComplete="username"
+                        aria-invalid={!!errors.email}
                         onChange={(e) => setData('email', e.target.value)}
                         required
                     />
@@ -69,7 +69,7 @@ export default function Register() {
                     <InputError message={errors.email} className="mt-2" />
                 </div>
 
-                <div className="mt-4">
+                <div className="mt-5">
                     <InputLabel htmlFor="password" value="Password" />
 
                     <TextInput
@@ -77,8 +77,9 @@ export default function Register() {
                         type="password"
                         name="password"
                         value={data.password}
-                        className="mt-1 block w-full"
+                        className="mt-1.5 block w-full"
                         autoComplete="new-password"
+                        aria-invalid={!!errors.password}
                         onChange={(e) => setData('password', e.target.value)}
                         required
                     />
@@ -86,10 +87,10 @@ export default function Register() {
                     <InputError message={errors.password} className="mt-2" />
                 </div>
 
-                <div className="mt-4">
+                <div className="mt-5">
                     <InputLabel
                         htmlFor="password_confirmation"
-                        value="Confirm Password"
+                        value="Confirm password"
                     />
 
                     <TextInput
@@ -97,8 +98,9 @@ export default function Register() {
                         type="password"
                         name="password_confirmation"
                         value={data.password_confirmation}
-                        className="mt-1 block w-full"
+                        className="mt-1.5 block w-full"
                         autoComplete="new-password"
+                        aria-invalid={!!errors.password_confirmation}
                         onChange={(e) =>
                             setData('password_confirmation', e.target.value)
                         }
@@ -111,17 +113,12 @@ export default function Register() {
                     />
                 </div>
 
-                <div className="mt-4 flex items-center justify-end">
-                    <Link
-                        href={route('login')}
-                        className="rounded-md text-sm text-[var(--mc-text-secondary)] underline hover:text-[var(--mc-text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--mc-cyan-500)] focus:ring-offset-2 focus:ring-offset-[var(--mc-bg-surface)]"
-                    >
+                <div className="mt-6 flex flex-wrap items-center justify-end gap-x-6 gap-y-3">
+                    <Link href={route('login')} className="link text-sm">
                         Already registered?
                     </Link>
 
-                    <PrimaryButton className="ms-4" disabled={processing}>
-                        Register
-                    </PrimaryButton>
+                    <PrimaryButton disabled={processing}>Register</PrimaryButton>
                 </div>
             </form>
 

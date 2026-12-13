@@ -1,17 +1,28 @@
 import { Head, Link, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 import DashboardLayout from '@/Layouts/DashboardLayout';
-import Card from '@/Components/Dashboard/Card';
-import PageHeading from '@/Components/Dashboard/PageHeading';
-import Badge from '@/Components/Dashboard/Badge';
 import type { EconomyStats, PlayerLookupResult } from '@/types/minecraft';
-import { Coins, Trophy, Sliders, Wallet, Users, TrendingUp, Search, UserCog } from 'lucide-react';
+import {
+  Board,
+  ChartBand,
+  EmptyState,
+  FieldHead,
+  Instrument,
+  Meter,
+  Notice,
+  Panel,
+  PendingLabel,
+  PlayerHead,
+  Presence,
+  ReadoutStrip,
+  Select,
+  Stat,
+  SubmitButton,
+} from '@/Components/Station';
 
 interface Props {
   stats: EconomyStats;
 }
-
-const MEDAL = ['text-[var(--mc-cyan-400)]', 'text-[var(--mc-purple-400)]', 'text-[var(--mc-text-muted)]'];
 
 export default function Economy({ stats }: Props) {
   const { data, setData, post, processing, errors, reset } = useForm({
@@ -62,161 +73,155 @@ export default function Economy({ stats }: Props) {
   return (
     <DashboardLayout>
       <Head title="Economy" />
-      <PageHeading title="Economy" icon={Coins} subtitle="Balances, leaderboard, distribution, and manual balance adjustments." />
+      <ChartBand
+        title="Economy"
+        kicker={`ECONOMY · ${stats.accountCount} ACCOUNTS`}
+        subtitle="Balances, leaderboard, distribution, and manual balance adjustments."
+      />
 
-      <div className="grid grid-cols-3 gap-4 mb-5">
-        <Card icon={Wallet} accent="moss" padded>
-          <div className="text-[11px] text-[var(--mc-text-muted)] mb-1">Total wealth</div>
-          <div className="text-[20px] font-display font-semibold">{stats.currencySymbol}{stats.totalWealth}</div>
-        </Card>
-        <Card icon={Users} accent="cyan" padded>
-          <div className="text-[11px] text-[var(--mc-text-muted)] mb-1">Accounts</div>
-          <div className="text-[20px] font-display font-semibold">{stats.accountCount}</div>
-        </Card>
-        <Card icon={TrendingUp} accent="purple" padded>
-          <div className="text-[11px] text-[var(--mc-text-muted)] mb-1">Average balance</div>
-          <div className="text-[20px] font-display font-semibold">{stats.currencySymbol}{stats.averageBalance}</div>
-          <div className="text-[11px] text-[var(--mc-text-muted)] mt-0.5">Starting balance: {stats.currencySymbol}{stats.startingBalance}</div>
-        </Card>
-      </div>
+      <ReadoutStrip className="mb-12">
+        <Stat label="Total wealth" value={`${stats.currencySymbol}${stats.totalWealth}`} />
+        <Stat label="Accounts" value={stats.accountCount} />
+        <Stat
+          label="Average balance"
+          value={`${stats.currencySymbol}${stats.averageBalance}`}
+          hint={`START ${stats.currencySymbol}${stats.startingBalance}`}
+        />
+      </ReadoutStrip>
 
-      <div className="grid grid-cols-[1fr_320px] gap-5">
-        <div className="flex flex-col gap-5">
-          <Card title="Balance distribution" icon={TrendingUp} accent="purple" padded>
-            <div className="flex flex-col gap-2">
+      <div className="grid gap-12 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-8">
+        <div className="flex min-w-0 flex-col gap-12">
+          <Panel title="Balance distribution" meta={`${stats.distribution.length} BUCKETS`}>
+            <ul className="flex flex-col gap-2.5" aria-label="Accounts per balance range">
               {stats.distribution.map((bucket) => (
-                <div key={bucket.label} className="flex items-center gap-2.5 text-[12px]">
-                  <span className="w-16 shrink-0 font-data text-[var(--mc-text-secondary)]">{bucket.label}</span>
-                  <div className="flex-1 h-4 rounded-[4px] bg-[var(--mc-bg-surface-raised)] overflow-hidden">
-                    <div
-                      className="h-full rounded-[4px] bg-[var(--mc-purple-400)] transition-all"
-                      style={{ width: `${(bucket.count / maxBucket) * 100}%` }}
-                    />
-                  </div>
-                  <span className="w-6 shrink-0 font-data text-right text-[var(--mc-text-muted)]">{bucket.count}</span>
-                </div>
+                <li key={bucket.label} className="flex items-center gap-3 text-[13px]">
+                  <span className="mono w-20 shrink-0 text-ink-2">{bucket.label}</span>
+                  <Meter className="flex-1" value={bucket.count / maxBucket} />
+                  <span className="mono w-10 shrink-0 text-right tabular-nums">{bucket.count}</span>
+                </li>
               ))}
-            </div>
-          </Card>
+            </ul>
+          </Panel>
 
-          <Card title="Balance leaderboard" icon={Trophy} accent="cyan">
-            {stats.topPlayers.length === 0 && (
-              <div className="px-4 py-8 text-center text-[13px] text-[var(--mc-text-muted)]">
+          <Panel title="Balance leaderboard" meta={`TOP ${stats.topPlayers.length}`} bodyClassName="">
+            {stats.topPlayers.length === 0 ? (
+              <EmptyState className="pt-4" code="NO BALANCES TRACKED">
                 No balances tracked yet.
-              </div>
+              </EmptyState>
+            ) : (
+              <Board density="compact">
+                <thead>
+                  <tr>
+                    <th className="num w-14">Rank</th>
+                    <th>Player</th>
+                    <th className="num">Balance</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {stats.topPlayers.map((entry, i) => (
+                    <tr key={entry.uuid}>
+                      <td className={`num ${i === 0 ? 'text-accent' : 'text-ink-2'}`}>#{i + 1}</td>
+                      <td>
+                        <div className="flex items-center gap-2.5">
+                          <PlayerHead uuid={entry.uuid} size={20} />
+                          <Link href={route('lookup', { player: entry.username })} className="callsign hover:text-link hover:underline">
+                            {entry.username}
+                          </Link>
+                        </div>
+                      </td>
+                      <td className="num">
+                        {stats.currencySymbol}
+                        {entry.balance.toLocaleString()}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </Board>
             )}
-            {stats.topPlayers.map((entry, i) => (
-              <div
-                key={entry.uuid}
-                className="flex items-center px-4 py-2.5 border-b border-[var(--mc-border)] last:border-0 text-[13px] transition-colors hover:bg-[var(--mc-bg-surface-raised)]"
-              >
-                <span className={`w-6 font-data ${MEDAL[Math.min(i, 2)]}`}>
-                  #{i + 1}
-                </span>
-                <img
-                  src={`https://mc-heads.net/avatar/${entry.uuid}/32`}
-                  alt=""
-                  className="h-5 w-5 rounded-[4px] shrink-0 [image-rendering:pixelated] border border-[var(--mc-border-strong)] ml-1"
-                />
-                <Link href={route('lookup', { player: entry.username })} className="flex-1 ml-2.5 hover:text-[var(--mc-cyan-400)] hover:underline">
-                  {entry.username}
-                </Link>
-                <span className="font-data text-[13px] text-[var(--mc-moss-400)]">{stats.currencySymbol}{entry.balance.toLocaleString()}</span>
-              </div>
-            ))}
-          </Card>
+          </Panel>
         </div>
 
-        <Card title="Adjust balance" icon={Sliders} accent="purple" padded className="h-fit">
-          <div className="flex flex-col gap-3">
-            <label className="flex flex-col gap-1 text-[12px] text-[var(--mc-text-secondary)]">
-              Player UUID or username
-              <div className="flex gap-1.5">
+        <Instrument label="ADJUST BALANCE" className="h-fit">
+          <h2 className="section-title mb-4">Adjust balance</h2>
+          <div className="flex flex-col gap-4">
+            <div>
+              <FieldHead htmlFor="eco-player" label="Player UUID or username" fieldId="uuid" />
+              <div className="flex gap-2">
                 <input
+                  id="eco-player"
                   value={data.uuid}
                   onChange={(e) => { setData('uuid', e.target.value); setLookupResult(null); setLookupBalance(null); }}
-                  className="flex-1 font-data text-[13px] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] rounded-[8px] px-2.5 py-1.5 text-[var(--mc-text-primary)] outline-none transition-colors focus:border-[var(--mc-cyan-400)]"
+                  aria-invalid={!!errors.uuid}
+                  className="field mono min-w-0 flex-1"
                 />
                 <button
                   type="button"
                   onClick={runLookup}
                   disabled={lookingUp || !data.uuid.trim()}
-                  className="flex items-center gap-1 text-[12px] px-2.5 py-1.5 rounded-[8px] border border-[var(--mc-border-strong)] hover:bg-[var(--mc-bg-surface-raised)] disabled:opacity-50 transition-colors"
+                  aria-busy={lookingUp}
+                  className="btn btn-secondary shrink-0"
                 >
-                  <Search size={12} /> Look up
+                  {lookingUp ? <PendingLabel>Looking</PendingLabel> : 'Look up'}
                 </button>
               </div>
-              {errors.uuid && <span className="text-[var(--mc-ember-500)]">{errors.uuid}</span>}
-            </label>
+              {errors.uuid && <p className="field-error">{errors.uuid}</p>}
+            </div>
 
             {lookupResult && (
-              <div className="text-[12px] rounded-[8px] border border-[var(--mc-border)] px-2.5 py-2">
-                {!lookupResult.success ? (
-                  <span className="text-[var(--mc-ember-500)]">{lookupResult.message ?? 'Player not found.'}</span>
-                ) : (
-                  <div className="flex items-center gap-2">
-                    <img
-                      src={`https://mc-heads.net/avatar/${lookupResult.uuid}/24`}
-                      alt=""
-                      className="h-5 w-5 rounded-[4px] shrink-0 [image-rendering:pixelated] border border-[var(--mc-border-strong)]"
-                    />
-                    <span className="font-medium">{lookupResult.username}</span>
-                    <Badge variant={lookupResult.online ? 'moss' : 'neutral'} dot={lookupResult.online}>
-                      {lookupResult.online ? 'online' : 'offline'}
-                    </Badge>
-                    <span className="ml-auto font-data text-[var(--mc-moss-400)]">
-                      {lookupBalance !== null ? `${stats.currencySymbol}${lookupBalance}` : '…'}
-                    </span>
-                  </div>
-                )}
-              </div>
+              !lookupResult.success ? (
+                <Notice tone="err" code="ERR · 404">{lookupResult.message ?? 'Player not found.'}</Notice>
+              ) : (
+                <div className="well flex flex-wrap items-center gap-x-2.5 gap-y-1.5 !p-3 text-[14px]">
+                  <PlayerHead uuid={lookupResult.uuid} size={20} />
+                  <span className="callsign">{lookupResult.username}</span>
+                  <Presence online={!!lookupResult.online} compact />
+                  <span className="mono ml-auto">
+                    {lookupBalance !== null ? `${stats.currencySymbol}${lookupBalance}` : '…'}
+                  </span>
+                </div>
+              )
             )}
 
-            <form onSubmit={submit} className="flex flex-col gap-3">
-              <label className="flex flex-col gap-1 text-[12px] text-[var(--mc-text-secondary)]">
-                Action
-                <select
+            <form onSubmit={submit} className="flex flex-col gap-4">
+              <div>
+                <FieldHead htmlFor="eco-action" label="Action" fieldId="action" />
+                <Select
+                  id="eco-action"
                   value={data.action}
                   onChange={(e) => setData('action', e.target.value as typeof data.action)}
-                  className="text-[13px] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] rounded-[8px] px-2.5 py-1.5 text-[var(--mc-text-primary)] outline-none transition-colors focus:border-[var(--mc-cyan-400)]"
                 >
                   <option value="give">Give</option>
                   <option value="take">Take</option>
                   <option value="set">Set balance to</option>
-                </select>
-              </label>
+                </Select>
+              </div>
 
-              <label className="flex flex-col gap-1 text-[12px] text-[var(--mc-text-secondary)]">
-                Amount
+              <div>
+                <FieldHead htmlFor="eco-amount" label="Amount" fieldId="amount" />
                 <input
+                  id="eco-amount"
                   type="number"
                   min="0"
                   value={data.amount}
                   onChange={(e) => setData('amount', e.target.value)}
-                  className="font-data text-[13px] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] rounded-[8px] px-2.5 py-1.5 text-[var(--mc-text-primary)] outline-none transition-colors focus:border-[var(--mc-cyan-400)]"
+                  aria-invalid={!!errors.amount}
+                  className="field mono"
                 />
-                {errors.amount && <span className="text-[var(--mc-ember-500)]">{errors.amount}</span>}
-              </label>
+                {errors.amount && <p className="field-error">{errors.amount}</p>}
+              </div>
 
-              <button
-                type="submit"
-                disabled={processing}
-                className="btn-pop mt-1 text-[13px] px-3 py-2 rounded-[var(--radius)] bg-[var(--mc-cyan-500)] text-[#0a1620] font-medium hover:bg-[var(--mc-cyan-400)] transition-colors disabled:opacity-50"
-              >
+              <SubmitButton pending={processing} pendingLabel="Applying" className="btn btn-primary btn-block">
                 Apply
-              </button>
+              </SubmitButton>
             </form>
 
             {lookupResult?.success && lookupResult.username && (
-              <Link
-                href={route('lookup', { player: lookupResult.username })}
-                className="flex items-center justify-center gap-1.5 text-[12px] text-[var(--mc-cyan-400)] hover:underline"
-              >
-                <UserCog size={12} /> Full profile →
+              <Link href={route('lookup', { player: lookupResult.username })} className="link self-center text-[13px]">
+                Full profile →
               </Link>
             )}
           </div>
-        </Card>
+        </Instrument>
       </div>
     </DashboardLayout>
   );

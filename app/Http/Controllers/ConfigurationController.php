@@ -98,6 +98,6 @@ class ConfigurationController extends Controller
             return back()->with('error', "Could not reach the mod's API: {$e->getMessage()}");
         }
 
-        return back()->with('success', "Synced {$result['total']} mod account(s) — {$result['created']} created, {$result['updated']} updated.");
+        return back()->with('success', "Synced {$result['total']} mod account(s): {$result['created']} created, {$result['updated']} updated.");
     }
 }

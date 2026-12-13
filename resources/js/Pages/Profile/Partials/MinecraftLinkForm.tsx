@@ -1,14 +1,14 @@
 import { usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
-import { Copy, Unlink } from 'lucide-react';
 import PlayerRender from '@/Components/PlayerRender';
+import { Callsign, Panel, PendingLabel, SkinFrame, StateWord, Uuid, Well } from '@/Components/Station';
 
 /**
- * New this pass — no existing equivalent. Lets any dashboard account (however it was created)
+ * New this pass, no existing equivalent. Lets any dashboard account (however it was created)
  * prove ownership of a Minecraft account via a short in-game code, the reverse direction of
  * DiscordConnectionForm's OAuth-only path (which requires the player to already be linked to
  * Discord in-game first). Same code+poll UX as the internal (mod-bundled) dashboard's own
- * Settings page — see webdashboard-ui/src/pages/Settings.tsx.
+ * Settings page: see webdashboard-ui/src/pages/Settings.tsx.
  */
 export default function MinecraftLinkForm({ className = '' }: { className?: string }) {
     const user = usePage().props.auth.user;
@@ -66,60 +66,62 @@ export default function MinecraftLinkForm({ className = '' }: { className?: stri
     };
 
     return (
-        <section className={className}>
-            <header>
-                <h2 className="font-display text-[14px] font-semibold text-[var(--mc-text-primary)]">
-                    Minecraft account
-                </h2>
-                <p className="mt-1 text-[13px] text-[var(--mc-text-muted)]">
-                    Link your Minecraft account to this dashboard account with an in-game code.
-                </p>
-            </header>
+        <Panel title="Minecraft account" meta="MC" className={className} bodyClassName="pt-4">
+            <p className="text-ink-2">
+                Link your Minecraft account to this dashboard account with an in-game code.
+            </p>
 
             <div className="mt-4">
                 {mcUuid ? (
-                    <div className="flex items-center gap-4">
-                        <PlayerRender uuid={mcUuid} size={110} />
-                        <div className="flex-1 text-[13px] font-medium">{mcUsername}</div>
+                    <div className="flex flex-wrap items-center gap-5 border-b border-rule pb-4">
+                        <SkinFrame label="SKIN">
+                            <PlayerRender uuid={mcUuid} size={110} />
+                        </SkinFrame>
+                        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                            <StateWord tone="ok" code="LINKED" srLabel="Minecraft account linked" />
+                            {mcUsername && <Callsign className="text-[15px]">{mcUsername}</Callsign>}
+                            <Uuid value={mcUuid} className="text-[13px]" />
+                        </div>
                         <button
                             type="button"
                             onClick={unlink}
-                            className="flex shrink-0 items-center gap-1.5 rounded-[var(--radius)] border border-[var(--mc-border-strong)] px-3 py-2 text-[13px] font-medium text-[var(--mc-text-secondary)] transition hover:bg-[var(--mc-bg-surface-raised)]"
+                            className="btn btn-secondary btn-sm shrink-0"
                         >
-                            <Unlink size={14} /> Unlink
+                            Unlink
                         </button>
                     </div>
                 ) : linkCode ? (
                     <div className="flex flex-col gap-3">
-                        <p className="text-[13px] text-[var(--mc-text-secondary)]">
+                        <p className="text-ink-2">
                             Run this command in-game to finish linking (expires in 5 minutes):
                         </p>
-                        <div className="flex items-center gap-2">
-                            <code className="flex-1 rounded-[var(--radius)] border border-[var(--mc-border-strong)] bg-[var(--mc-bg-surface-raised)] px-3 py-2 text-center font-data text-[15px] tracking-wider text-[var(--mc-cyan-400)]">
+                        <Well className="flex flex-wrap items-center gap-3">
+                            <code className="callsign flex-1 text-center text-[17px] tracking-[0.08em]">
                                 /linkaccount {linkCode}
                             </code>
                             <button
                                 type="button"
                                 onClick={copyCode}
                                 title="Copy code"
-                                className="rounded-[var(--radius)] border border-[var(--mc-border-strong)] p-2 transition hover:bg-[var(--mc-bg-surface-raised)]"
+                                className="btn btn-ghost btn-sm"
                             >
-                                <Copy size={14} />
+                                Copy
                             </button>
-                        </div>
-                        <p className="text-[12px] text-[var(--mc-text-muted)]">Waiting for you to run the command…</p>
+                        </Well>
+                        <p className="acquiring">Waiting for you to run the command…</p>
                     </div>
                 ) : (
                     <button
                         type="button"
                         onClick={startLink}
                         disabled={linking}
-                        className="rounded-[var(--radius)] bg-[var(--mc-moss-500)] px-4 py-2 text-sm font-medium text-[#0a1620] transition hover:bg-[var(--mc-moss-400)] disabled:opacity-50"
+                        aria-busy={linking}
+                        className="btn btn-primary"
                     >
-                        {linking ? 'Starting…' : 'Link Minecraft account'}
+                        {linking ? <PendingLabel>Starting</PendingLabel> : 'Link Minecraft account'}
                     </button>
                 )}
             </div>
-        </section>
+        </Panel>
     );
 }

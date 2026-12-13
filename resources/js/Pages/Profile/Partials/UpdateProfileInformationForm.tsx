@@ -2,7 +2,7 @@ import InputError from '@/Components/InputError';
 import InputLabel from '@/Components/InputLabel';
 import PrimaryButton from '@/Components/PrimaryButton';
 import TextInput from '@/Components/TextInput';
-import { Transition } from '@headlessui/react';
+import { Instrument, Notice } from '@/Components/Station';
 import { Link, useForm, usePage } from '@inertiajs/react';
 import { FormEventHandler } from 'react';
 
@@ -30,26 +30,25 @@ export default function UpdateProfileInformation({
     };
 
     return (
-        <section className={className}>
+        <Instrument label="PROFILE" className={className}>
             <header>
-                <h2 className="font-display text-[14px] font-semibold text-[var(--mc-text-primary)]">
-                    Profile Information
-                </h2>
+                <h2 className="section-title">Profile information</h2>
 
-                <p className="mt-1 text-[13px] text-[var(--mc-text-muted)]">
+                <p className="mt-1 text-ink-2">
                     Update your account's profile information and email address.
                 </p>
             </header>
 
-            <form onSubmit={submit} className="mt-6 space-y-6">
+            <form onSubmit={submit} className="mt-5 space-y-5 border-t border-rule pt-5">
                 <div>
                     <InputLabel htmlFor="name" value="Name" />
 
                     <TextInput
                         id="name"
-                        className="mt-1 block w-full"
+                        className="mt-1.5 block w-full"
                         value={data.name}
                         onChange={(e) => setData('name', e.target.value)}
+                        aria-invalid={!!errors.name}
                         required
                         isFocused
                         autoComplete="name"
@@ -64,9 +63,10 @@ export default function UpdateProfileInformation({
                     <TextInput
                         id="email"
                         type="email"
-                        className="mt-1 block w-full"
+                        className="mt-1.5 block w-full"
                         value={data.email}
                         onChange={(e) => setData('email', e.target.value)}
+                        aria-invalid={!!errors.email}
                         required
                         autoComplete="username"
                     />
@@ -75,44 +75,41 @@ export default function UpdateProfileInformation({
                 </div>
 
                 {mustVerifyEmail && user.email_verified_at === null && (
-                    <div>
-                        <p className="mt-2 text-[13px] text-[var(--mc-text-secondary)]">
+                    <div className="space-y-3">
+                        <Notice tone="hold" code="UNV">
                             Your email address is unverified.
                             <Link
                                 href={route('verification.send')}
                                 method="post"
                                 as="button"
-                                className="ml-1 rounded-md text-[13px] text-[var(--mc-cyan-400)] underline hover:text-[var(--mc-text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--mc-cyan-500)] focus:ring-offset-2 focus:ring-offset-[var(--mc-bg-surface)]"
+                                className="link ml-1"
                             >
                                 Click here to re-send the verification email.
                             </Link>
-                        </p>
+                        </Notice>
 
                         {status === 'verification-link-sent' && (
-                            <div className="mt-2 text-[13px] font-medium text-[var(--mc-moss-500)]">
-                                A new verification link has been sent to your
-                                email address.
+                            <div role="status">
+                                <Notice tone="ok">
+                                    A new verification link has been sent to your
+                                    email address.
+                                </Notice>
                             </div>
                         )}
                     </div>
                 )}
 
-                <div className="flex items-center gap-4">
+                <div className="flex flex-wrap items-center gap-4">
                     <PrimaryButton disabled={processing}>Save</PrimaryButton>
 
-                    <Transition
-                        show={recentlySuccessful}
-                        enter="transition ease-in-out"
-                        enterFrom="opacity-0"
-                        leave="transition ease-in-out"
-                        leaveTo="opacity-0"
-                    >
-                        <p className="text-[13px] text-[var(--mc-text-muted)]">
-                            Saved.
+                    {recentlySuccessful && (
+                        <p role="status" className="state-word">
+                            <span className="lamp lamp--lg lamp--ok" aria-hidden="true" />
+                            <span className="code-micro text-ok">Saved</span>
                         </p>
-                    </Transition>
+                    )}
                 </div>
             </form>
-        </section>
+        </Instrument>
     );
 }

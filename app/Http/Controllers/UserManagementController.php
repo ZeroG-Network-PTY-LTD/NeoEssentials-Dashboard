@@ -64,7 +64,7 @@ class UserManagementController extends Controller
         $temp = $result['tempPassword'] ?? null;
 
         return back()->with('success', $temp
-            ? "Temporary password: {$temp} (shown once — give it to the account owner now)"
+            ? "Temporary password: {$temp} (shown once: give it to the account owner now)"
             : 'Password reset.');
     }
 

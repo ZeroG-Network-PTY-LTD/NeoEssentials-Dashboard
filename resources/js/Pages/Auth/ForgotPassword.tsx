@@ -1,6 +1,8 @@
 import InputError from '@/Components/InputError';
+import InputLabel from '@/Components/InputLabel';
 import PrimaryButton from '@/Components/PrimaryButton';
 import TextInput from '@/Components/TextInput';
+import { Notice } from '@/Components/Station';
 import GuestLayout from '@/Layouts/GuestLayout';
 import { Head, useForm } from '@inertiajs/react';
 import { FormEventHandler } from 'react';
@@ -17,40 +19,41 @@ export default function ForgotPassword({ status }: { status?: string }) {
     };
 
     return (
-        <GuestLayout>
-            <Head title="Forgot Password" />
+        <GuestLayout label="RESET">
+            <Head title="Forgot password" />
 
-            <h1 className="font-display text-xl font-semibold text-[var(--mc-text-primary)]">
-                Forgot your password?
-            </h1>
-            <div className="mb-4 mt-1 text-sm text-[var(--mc-text-secondary)]">
+            <h1 className="page-title page-title--sm">Forgot your password?</h1>
+            <p className="mt-2 text-ink-2">
                 No problem. Just let us know your email address and we will
                 email you a password reset link that will allow you to choose
                 a new one.
-            </div>
+            </p>
 
             {status && (
-                <div className="mb-4 rounded-[var(--radius)] border border-[var(--mc-moss-400)] bg-[var(--mc-moss-50)] px-3 py-2 text-sm font-medium text-[var(--mc-moss-500)]">
-                    {status}
+                <div role="status" className="mt-4">
+                    <Notice tone="ok">{status}</Notice>
                 </div>
             )}
 
-            <form onSubmit={submit}>
+            <form onSubmit={submit} className="mt-6 border-t border-rule pt-6">
+                <InputLabel htmlFor="email" value="Email" />
+
                 <TextInput
                     id="email"
                     type="email"
                     name="email"
                     value={data.email}
-                    className="mt-1 block w-full"
+                    className="mt-1.5 block w-full"
                     isFocused={true}
+                    aria-invalid={!!errors.email}
                     onChange={(e) => setData('email', e.target.value)}
                 />
 
                 <InputError message={errors.email} className="mt-2" />
 
-                <div className="mt-4 flex items-center justify-end">
-                    <PrimaryButton className="ms-4" disabled={processing}>
-                        Email Password Reset Link
+                <div className="mt-6 flex items-center justify-end">
+                    <PrimaryButton disabled={processing}>
+                        Email password reset link
                     </PrimaryButton>
                 </div>
             </form>

@@ -47,7 +47,7 @@ class DiscordController extends Controller
             'channel' => ['required', 'string', 'regex:/^\d{15,25}$/'],
             'message' => ['nullable', 'string'],
         ], [
-            'channel.regex' => 'This must be the channel\'s numeric ID (right-click the channel in Discord with Developer Mode on, then "Copy Channel ID") — not its name.',
+            'channel.regex' => 'This must be the channel\'s numeric ID (right-click the channel in Discord with Developer Mode on, then "Copy Channel ID"), not its name.',
         ]);
 
         return $this->attempt(

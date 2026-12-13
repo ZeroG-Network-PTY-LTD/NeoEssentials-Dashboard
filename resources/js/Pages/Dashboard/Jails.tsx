@@ -1,11 +1,24 @@
 import { Head, router, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 import DashboardLayout from '@/Layouts/DashboardLayout';
-import Card from '@/Components/Dashboard/Card';
-import PageHeading from '@/Components/Dashboard/PageHeading';
-import Badge from '@/Components/Dashboard/Badge';
+import {
+  ChartBand,
+  Panel,
+  Instrument,
+  Rows,
+  Row,
+  RowAside,
+  Slug,
+  Callsign,
+  Coords,
+  EmptyState,
+  FieldHead,
+  FieldHelp,
+  Select,
+  SubmitButton,
+  Switchbank,
+} from '@/Components/Station';
 import type { JailLocation, JailShape, ServerWorld } from '@/types/minecraft';
-import { Lock, Plus, X } from 'lucide-react';
 
 interface Props {
   jails: JailLocation[];
@@ -13,8 +26,10 @@ interface Props {
 }
 
 function formatDate(ms: number) {
-  return ms ? new Date(ms).toLocaleString() : '—';
+  return ms ? new Date(ms).toLocaleString() : '---';
 }
+
+const SHAPE_CODE: Record<JailShape, string> = { SPHERE: 'SPH', CUBOID: 'CUB' };
 
 export default function Jails({ jails, worlds }: Props) {
   const [shape, setShape] = useState<JailShape>('SPHERE');
@@ -46,135 +61,151 @@ export default function Jails({ jails, worlds }: Props) {
     post(route('dashboard.jails.store'), { onSuccess: () => reset() });
   };
 
-  const inputClass =
-    'font-data text-[13px] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] rounded-[8px] px-2.5 py-1.5 text-[var(--mc-text-primary)] outline-none transition-colors focus:border-[var(--mc-cyan-400)]';
+  const inputClass = 'field field--sm mono';
+  const cornerError = errors.x || errors.y || errors.z;
+  const corner2Error = errors.x2 || errors.y2 || errors.z2;
 
   return (
     <DashboardLayout>
       <Head title="Jails" />
-      <PageHeading
+      <ChartBand
         title="Jails"
-        icon={Lock}
-        subtitle="Jail cells, defined by coordinates. Create one here, or in-game with /setjail and the jail wand — both write to the same store."
+        kicker={`MODERATION · ${jails.length} CELL${jails.length === 1 ? '' : 'S'}`}
+        subtitle="Jail cells, defined by coordinates. Create one here, or in-game with /setjail and the jail wand: both write to the same store."
       />
 
-      <div className="grid grid-cols-[1fr_360px] gap-5">
-        <Card title={`${jails.length} jail${jails.length === 1 ? '' : 's'}`} icon={Lock}>
-          {jails.length === 0 && (
-            <div className="px-4 py-8 text-center text-[13px] text-[var(--mc-text-muted)]">No jails set up yet.</div>
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <Panel title="Jail cells" meta={`${jails.length} JAIL${jails.length === 1 ? '' : 'S'}`} bodyClassName="">
+          {jails.length === 0 ? (
+            <EmptyState code="NO CELLS DEFINED" className="pt-4">No jails set up yet.</EmptyState>
+          ) : (
+            <Rows>
+              {jails.map((j) => (
+                <Row key={j.name} columns="auto minmax(0,1fr) auto" className="items-start">
+                  <Slug title={j.shape.toLowerCase()}>{SHAPE_CODE[j.shape] ?? j.shape}</Slug>
+                  <div className="min-w-0">
+                    <Callsign className="block truncate">{j.name}</Callsign>
+                    <p className="mt-1 text-[13px] text-ink-2">
+                      <Coords x={j.position.x} y={j.position.y} z={j.position.z} />
+                      {j.shape === 'SPHERE' && j.radius !== undefined && (
+                        <span className="readout"> · R {j.radius}</span>
+                      )}
+                      {j.shape === 'CUBOID' && j.corner1 && j.corner2 && (
+                        <>
+                          <span className="readout"> to </span>
+                          <Coords x={j.corner2.x} y={j.corner2.y} z={j.corner2.z} />
+                        </>
+                      )}
+                      <Slug className="ml-2">{j.dimension}</Slug>
+                    </p>
+                    <p className="readout mt-1 text-ink-2">
+                      Created by {j.createdBy} · {formatDate(j.createdTime)}
+                    </p>
+                  </div>
+                  <RowAside>
+                    <button onClick={() => remove(j.name)} className="btn btn-secondary btn-sm">
+                      Remove
+                    </button>
+                  </RowAside>
+                </Row>
+              ))}
+            </Rows>
           )}
-          {jails.map((j) => (
-            <div
-              key={j.name}
-              className="flex items-start gap-3 px-4 py-3 border-b border-[var(--mc-border)] last:border-0 text-[13px] transition-colors hover:bg-[var(--mc-bg-surface-raised)]"
-            >
-              <Badge variant={j.shape === 'CUBOID' ? 'purple' : 'cyan'}>{j.shape.toLowerCase()}</Badge>
-              <div className="flex-1 min-w-0">
-                <div className="font-medium">{j.name}</div>
-                <div className="mt-0.5 text-[12.5px] text-[var(--mc-text-secondary)] font-data">
-                  {j.dimension} · {j.position.x}, {j.position.y}, {j.position.z}
-                  {j.shape === 'SPHERE' && j.radius !== undefined && ` (r=${j.radius})`}
-                  {j.shape === 'CUBOID' && j.corner1 && j.corner2 && ` to ${j.corner2.x}, ${j.corner2.y}, ${j.corner2.z}`}
-                </div>
-                <div className="mt-1 text-[11px] text-[var(--mc-text-muted)]">
-                  Created by {j.createdBy} · {formatDate(j.createdTime)}
-                </div>
-              </div>
-              <button
-                onClick={() => remove(j.name)}
-                className="flex items-center gap-1.5 text-[12px] px-2.5 py-1 rounded-[var(--radius)] border border-[var(--mc-border-strong)] hover:bg-[var(--mc-bg-surface-raised)] transition-colors shrink-0"
-              >
-                <X size={12} strokeWidth={2} />
-                Remove
-              </button>
+        </Panel>
+
+        <Instrument label="CREATE JAIL" className="h-fit">
+          <form onSubmit={submit} className="flex flex-col gap-4">
+            <h2 className="section-title">Create a jail</h2>
+            <div>
+              <FieldHead htmlFor="jail-name" label="Name" fieldId="name" />
+              <input
+                id="jail-name"
+                value={data.name}
+                onChange={(e) => setData('name', e.target.value)}
+                placeholder="mainjail"
+                aria-invalid={!!errors.name}
+                className={inputClass}
+              />
+              {errors.name && <p className="field-error">{errors.name}</p>}
             </div>
-          ))}
-        </Card>
 
-        <Card title="Create a jail" icon={Plus} accent="purple" padded className="h-fit">
-          <form onSubmit={submit} className="flex flex-col gap-3">
-            <label className="flex flex-col gap-1 text-[12px] text-[var(--mc-text-secondary)]">
-              Name
-              <input value={data.name} onChange={(e) => setData('name', e.target.value)} placeholder="mainjail" className={inputClass} />
-              {errors.name && <span className="text-[var(--mc-ember-500)]">{errors.name}</span>}
-            </label>
-
-            <label className="flex flex-col gap-1 text-[12px] text-[var(--mc-text-secondary)]">
-              Dimension
+            <div>
+              <FieldHead htmlFor="jail-dimension" label="Dimension" fieldId="dimension" />
               {worlds.length > 0 ? (
-                <select value={data.dimension} onChange={(e) => setData('dimension', e.target.value)} className={inputClass}>
+                <Select
+                  id="jail-dimension"
+                  compact
+                  value={data.dimension}
+                  onChange={(e) => setData('dimension', e.target.value)}
+                  className="mono"
+                >
                   {worlds.map((w) => (
                     <option key={w.dimension} value={w.dimension}>
                       {w.name} ({w.dimension})
                     </option>
                   ))}
-                </select>
+                </Select>
               ) : (
                 <input
+                  id="jail-dimension"
                   value={data.dimension}
                   onChange={(e) => setData('dimension', e.target.value)}
                   placeholder="minecraft:overworld"
                   className={inputClass}
                 />
               )}
-            </label>
-
-            <div className="flex gap-1.5 rounded-[var(--radius)] border border-[var(--mc-border-strong)] p-0.5 w-fit">
-              {(['SPHERE', 'CUBOID'] as JailShape[]).map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  onClick={() => changeShape(s)}
-                  className={`text-[12px] px-2.5 py-1 rounded-[6px] transition-colors ${
-                    shape === s
-                      ? 'bg-[var(--mc-cyan-500)] text-[#0a1620]'
-                      : 'text-[var(--mc-text-secondary)] hover:bg-[var(--mc-bg-surface-raised)]'
-                  }`}
-                >
-                  {s === 'SPHERE' ? 'Sphere' : 'Cuboid'}
-                </button>
-              ))}
             </div>
 
-            <label className="flex flex-col gap-1 text-[12px] text-[var(--mc-text-secondary)]">
-              {shape === 'SPHERE' ? 'Center (X, Y, Z)' : 'Corner 1 (X, Y, Z)'}
-              <div className="flex gap-1.5">
-                <input value={data.x} onChange={(e) => setData('x', e.target.value)} placeholder="X" className={inputClass + ' w-full'} />
-                <input value={data.y} onChange={(e) => setData('y', e.target.value)} placeholder="Y" className={inputClass + ' w-full'} />
-                <input value={data.z} onChange={(e) => setData('z', e.target.value)} placeholder="Z" className={inputClass + ' w-full'} />
+            <Switchbank<JailShape>
+              label="Jail shape"
+              size="sm"
+              value={shape}
+              onChange={changeShape}
+              options={[
+                { value: 'SPHERE', label: 'Sphere' },
+                { value: 'CUBOID', label: 'Cuboid' },
+              ]}
+            />
+
+            <fieldset>
+              <legend className="field-label mb-2">{shape === 'SPHERE' ? 'Center (X, Y, Z)' : 'Corner 1 (X, Y, Z)'}</legend>
+              <div className="flex gap-2">
+                <input value={data.x} onChange={(e) => setData('x', e.target.value)} placeholder="X" aria-label="X" aria-invalid={!!errors.x} className={inputClass + ' w-full'} />
+                <input value={data.y} onChange={(e) => setData('y', e.target.value)} placeholder="Y" aria-label="Y" aria-invalid={!!errors.y} className={inputClass + ' w-full'} />
+                <input value={data.z} onChange={(e) => setData('z', e.target.value)} placeholder="Z" aria-label="Z" aria-invalid={!!errors.z} className={inputClass + ' w-full'} />
               </div>
-              {(errors.x || errors.y || errors.z) && <span className="text-[var(--mc-ember-500)]">{errors.x || errors.y || errors.z}</span>}
-            </label>
+              {cornerError && <p className="field-error">{cornerError}</p>}
+            </fieldset>
 
             {shape === 'SPHERE' ? (
-              <label className="flex flex-col gap-1 text-[12px] text-[var(--mc-text-secondary)]">
-                Radius (blank = server default)
-                <input value={data.radius} onChange={(e) => setData('radius', e.target.value)} placeholder="10" className={inputClass} />
-              </label>
+              <div>
+                <FieldHead htmlFor="jail-radius" label="Radius" fieldId="radius" />
+                <input
+                  id="jail-radius"
+                  value={data.radius}
+                  onChange={(e) => setData('radius', e.target.value)}
+                  placeholder="10"
+                  className={inputClass}
+                />
+                <FieldHelp>Leave blank to use the server default.</FieldHelp>
+              </div>
             ) : (
-              <label className="flex flex-col gap-1 text-[12px] text-[var(--mc-text-secondary)]">
-                Corner 2 (X, Y, Z)
-                <div className="flex gap-1.5">
-                  <input value={data.x2} onChange={(e) => setData('x2', e.target.value)} placeholder="X" className={inputClass + ' w-full'} />
-                  <input value={data.y2} onChange={(e) => setData('y2', e.target.value)} placeholder="Y" className={inputClass + ' w-full'} />
-                  <input value={data.z2} onChange={(e) => setData('z2', e.target.value)} placeholder="Z" className={inputClass + ' w-full'} />
+              <fieldset>
+                <legend className="field-label mb-2">Corner 2 (X, Y, Z)</legend>
+                <div className="flex gap-2">
+                  <input value={data.x2} onChange={(e) => setData('x2', e.target.value)} placeholder="X" aria-label="X2" aria-invalid={!!errors.x2} className={inputClass + ' w-full'} />
+                  <input value={data.y2} onChange={(e) => setData('y2', e.target.value)} placeholder="Y" aria-label="Y2" aria-invalid={!!errors.y2} className={inputClass + ' w-full'} />
+                  <input value={data.z2} onChange={(e) => setData('z2', e.target.value)} placeholder="Z" aria-label="Z2" aria-invalid={!!errors.z2} className={inputClass + ' w-full'} />
                 </div>
-                {(errors.x2 || errors.y2 || errors.z2) && (
-                  <span className="text-[var(--mc-ember-500)]">{errors.x2 || errors.y2 || errors.z2}</span>
-                )}
-              </label>
+                {corner2Error && <p className="field-error">{corner2Error}</p>}
+              </fieldset>
             )}
 
-            <button
-              type="submit"
-              disabled={processing}
-              className="btn-pop mt-1 flex items-center justify-center gap-1.5 text-[13px] px-3 py-2 rounded-[var(--radius)] bg-[var(--mc-cyan-500)] text-[#0a1620] font-medium transition-colors hover:bg-[var(--mc-cyan-400)] disabled:opacity-50"
-            >
-              <Lock size={13} strokeWidth={2} />
+            <SubmitButton pending={processing} pendingLabel="Creating" className="btn btn-primary btn-block">
               Create jail
-            </button>
+            </SubmitButton>
           </form>
-        </Card>
+        </Instrument>
       </div>
     </DashboardLayout>
   );

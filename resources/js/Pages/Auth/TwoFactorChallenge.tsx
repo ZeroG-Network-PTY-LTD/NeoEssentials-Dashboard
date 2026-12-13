@@ -30,21 +30,19 @@ export default function TwoFactorChallenge() {
     };
 
     return (
-        <GuestLayout>
-            <Head title="Two-Factor Authentication" />
+        <GuestLayout label="2FA">
+            <Head title="Two-factor authentication" />
 
-            <h1 className="font-display text-xl font-semibold text-[var(--mc-text-primary)]">
-                Two-factor authentication
-            </h1>
-            <div className="mb-4 mt-1 text-sm text-[var(--mc-text-secondary)]">
+            <h1 className="page-title page-title--sm">Two-factor authentication</h1>
+            <p className="mt-2 text-ink-2">
                 {recovery
                     ? 'Enter one of your emergency recovery codes. Each code works only once.'
                     : 'Enter the 6-digit code from your authenticator app to finish logging in.'}
-            </div>
+            </p>
 
-            <form onSubmit={submit}>
+            <form onSubmit={submit} className="mt-6 border-t border-rule pt-6">
                 {recovery ? (
-                    <div className="mt-4">
+                    <div>
                         <InputLabel htmlFor="recovery_code" value="Recovery code" />
 
                         <TextInput
@@ -52,16 +50,17 @@ export default function TwoFactorChallenge() {
                             type="text"
                             name="recovery_code"
                             value={data.recovery_code}
-                            className="mt-1 block w-full font-mono"
+                            className="mono mt-1.5 block w-full"
                             autoComplete="one-time-code"
                             isFocused={true}
+                            aria-invalid={!!errors.recovery_code}
                             onChange={(e) => setData('recovery_code', e.target.value)}
                         />
 
                         <InputError message={errors.recovery_code} className="mt-2" />
                     </div>
                 ) : (
-                    <div className="mt-4">
+                    <div>
                         <InputLabel htmlFor="code" value="Authentication code" />
 
                         <TextInput
@@ -69,11 +68,12 @@ export default function TwoFactorChallenge() {
                             type="text"
                             name="code"
                             value={data.code}
-                            className="mt-1 block w-full font-mono tracking-widest"
+                            className="mono mt-1.5 block w-full tracking-[0.3em]"
                             inputMode="numeric"
                             autoComplete="one-time-code"
                             maxLength={6}
                             isFocused={true}
+                            aria-invalid={!!errors.code}
                             onChange={(e) => setData('code', e.target.value)}
                         />
 
@@ -81,27 +81,22 @@ export default function TwoFactorChallenge() {
                     </div>
                 )}
 
-                <div className="mt-4 flex items-center justify-between">
+                <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
                     <button
                         type="button"
                         onClick={toggleRecovery}
-                        className="rounded-md text-sm text-[var(--mc-text-secondary)] underline hover:text-[var(--mc-text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--mc-cyan-500)] focus:ring-offset-2 focus:ring-offset-[var(--mc-bg-surface)]"
+                        className="btn btn-ghost btn-sm"
                     >
                         {recovery ? 'Use an authentication code' : 'Use a recovery code'}
                     </button>
 
-                    <PrimaryButton className="ms-4" disabled={processing}>
-                        Log in
-                    </PrimaryButton>
+                    <PrimaryButton disabled={processing}>Log in</PrimaryButton>
                 </div>
             </form>
 
-            <div className="mt-6 text-center">
-                <Link
-                    href={route('login')}
-                    className="text-sm text-[var(--mc-text-muted)] underline hover:text-[var(--mc-text-primary)]"
-                >
-                    Back to login
+            <div className="mt-6 border-t border-rule pt-4">
+                <Link href={route('login')} className="link text-sm">
+                    ← Back to login
                 </Link>
             </div>
         </GuestLayout>

@@ -1,10 +1,21 @@
 import { useState } from 'react';
 import { Head, useForm, router } from '@inertiajs/react';
 import DashboardLayout from '@/Layouts/DashboardLayout';
-import Card from '@/Components/Dashboard/Card';
 import PageHeading from '@/Components/Dashboard/PageHeading';
+import {
+  Panel,
+  Instrument,
+  Rows,
+  Row,
+  RowAside,
+  Callsign,
+  Coords,
+  EmptyState,
+  FieldHead,
+  SubmitButton,
+  Switchbank,
+} from '@/Components/Station';
 import type { Warp, PlayerWarpGroup } from '@/types/minecraft';
-import { MapPin, PlusCircle, Trash2, ChevronDown, ChevronRight, Users } from 'lucide-react';
 
 interface Props {
   warps: Warp[];
@@ -47,159 +58,174 @@ export default function Warps({ warps, playerWarps }: Props) {
     });
   };
 
-  const tabButtonClass = (active: boolean) =>
-    `btn-pop flex items-center gap-1.5 text-[12px] px-3 py-1.5 rounded-[var(--radius)] border transition-colors ${
-      active
-        ? 'bg-[var(--mc-cyan-500)] text-[#0a1620] border-[var(--mc-cyan-500)] font-medium'
-        : 'bg-transparent text-[var(--mc-text-secondary)] border-[var(--mc-border-strong)] hover:bg-[var(--mc-bg-surface-raised)]'
-    }`;
-
   return (
     <DashboardLayout>
       <Head title="Warps" />
       <PageHeading
         title="Warps"
-        icon={MapPin}
+        kicker={tab === 'server' ? 'WARPS · SERVER' : 'WARPS · PLAYER'}
         count={tab === 'server' ? warps.length : playerWarps.length}
         subtitle="Named teleport points on the server."
       />
 
-      <div className="flex gap-2 mb-4">
-        <button className={tabButtonClass(tab === 'server')} onClick={() => setTab('server')}>
-          <MapPin size={12} strokeWidth={2} />
-          Server Warps
-        </button>
-        <button className={tabButtonClass(tab === 'player')} onClick={() => setTab('player')}>
-          <Users size={12} strokeWidth={2} />
-          Player Warps
-        </button>
-      </div>
+      <Switchbank<'server' | 'player'>
+        label="Warp list"
+        className="mb-8"
+        value={tab}
+        onChange={setTab}
+        options={[
+          { value: 'server', label: 'Server warps' },
+          { value: 'player', label: 'Player warps' },
+        ]}
+      />
 
       {tab === 'player' && (
-        <Card title={`${playerWarps.length} player${playerWarps.length === 1 ? '' : 's'} with warps`} icon={Users}>
-          {playerWarps.length === 0 && (
-            <div className="px-4 py-8 text-center text-[13px] text-[var(--mc-text-muted)]">No players have created warps yet.</div>
-          )}
-          {playerWarps.map((group) => {
-            const isOpen = expanded.has(group.uuid);
-            return (
-              <div key={group.uuid} className="border-b border-[var(--mc-border)] last:border-0">
-                <button
-                  onClick={() => toggleExpanded(group.uuid)}
-                  className="w-full flex items-center px-4 py-2.5 text-[13px] transition-colors hover:bg-[var(--mc-bg-surface-raised)]"
-                >
-                  {isOpen ? <ChevronDown size={14} strokeWidth={2} /> : <ChevronRight size={14} strokeWidth={2} />}
-                  <span className="flex-1 text-left font-medium ml-2">{group.name}</span>
-                  <span className="text-[12px] text-[var(--mc-text-muted)]">
-                    {group.warpCount} warp{group.warpCount === 1 ? '' : 's'}
-                  </span>
-                </button>
+        <Panel
+          title="Player warps"
+          meta={`${playerWarps.length} PLAYER${playerWarps.length === 1 ? '' : 'S'} WITH WARPS`}
+          bodyClassName=""
+        >
+          {playerWarps.length === 0 ? (
+            <EmptyState className="pt-4">No players have created warps yet.</EmptyState>
+          ) : (
+            <Rows>
+              {playerWarps.map((group) => {
+                const isOpen = expanded.has(group.uuid);
+                return (
+                  <li key={group.uuid} className="border-b border-rule">
+                    <button
+                      type="button"
+                      onClick={() => toggleExpanded(group.uuid)}
+                      aria-expanded={isOpen}
+                      className="flex min-h-[56px] w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-panel-2 hover:shadow-[inset_3px_0_0_var(--accent)] focus-visible:outline-offset-[-2px]"
+                    >
+                      <span className="mono w-4 text-ink-2" aria-hidden="true">
+                        {isOpen ? '↓' : '→'}
+                      </span>
+                      <Callsign className="flex-1">{group.name}</Callsign>
+                      <span className="readout text-ink-2">
+                        {group.warpCount} WARP{group.warpCount === 1 ? '' : 'S'}
+                      </span>
+                    </button>
 
-                {isOpen && (
-                  <div className="pb-1">
-                    {group.warps.map((warp) => (
-                      <div
-                        key={warp.name}
-                        className="flex items-center pl-10 pr-4 py-2 text-[13px] transition-colors hover:bg-[var(--mc-bg-surface-raised)]"
-                      >
-                        <span className="flex-1 font-medium">{warp.name}</span>
-                        <span className="font-data text-[12px] text-[var(--mc-text-muted)] mr-3">
-                          {warp.world.replace('minecraft:', '')} · {Math.round(warp.x)}, {Math.round(warp.y)}, {Math.round(warp.z)}
-                        </span>
-                        <span className="text-[12px] text-[var(--mc-text-muted)] mr-3">
-                          {new Date(warp.timestamp).toLocaleDateString()}
-                        </span>
-                        <button
-                          onClick={() => destroyPlayerWarp(group.uuid, warp.name, group.name)}
-                          className="btn-pop flex items-center gap-1.5 text-[12px] px-2.5 py-1 rounded-[var(--radius)] bg-[var(--mc-ember-500)] text-white transition-colors hover:bg-[var(--mc-ember-600,var(--mc-ember-500))]"
-                        >
-                          <Trash2 size={12} strokeWidth={2} />
-                          Delete
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </Card>
+                    {isOpen && (
+                      <Rows className="ml-8 mb-2">
+                        {group.warps.map((warp) => (
+                          <Row key={warp.name} columns="minmax(0,1fr) auto" className="last:border-b-0">
+                            <div className="min-w-0">
+                              <Callsign className="block truncate">{warp.name}</Callsign>
+                              <span className="flex flex-wrap items-baseline gap-x-3 text-[13px] text-ink-2">
+                                <Coords
+                                  x={Math.round(warp.x)}
+                                  y={Math.round(warp.y)}
+                                  z={Math.round(warp.z)}
+                                  world={warp.world.replace('minecraft:', '')}
+                                />
+                                <span className="readout">{new Date(warp.timestamp).toLocaleDateString()}</span>
+                              </span>
+                            </div>
+                            <RowAside>
+                              <button
+                                onClick={() => destroyPlayerWarp(group.uuid, warp.name, group.name)}
+                                className="btn btn-danger btn-sm"
+                              >
+                                Delete
+                              </button>
+                            </RowAside>
+                          </Row>
+                        ))}
+                      </Rows>
+                    )}
+                  </li>
+                );
+              })}
+            </Rows>
+          )}
+        </Panel>
       )}
 
       {tab === 'server' && (
-      <div className="grid grid-cols-[1fr_320px] gap-5">
-        <Card title={`${warps.length} warp${warps.length === 1 ? '' : 's'}`} icon={MapPin}>
-          {warps.length === 0 && (
-            <div className="px-4 py-8 text-center text-[13px] text-[var(--mc-text-muted)]">No warps yet.</div>
-          )}
-          {warps.map((warp) => (
-            <div
-              key={warp.name}
-              className="flex items-center px-4 py-2.5 border-b border-[var(--mc-border)] last:border-0 text-[13px] transition-colors hover:bg-[var(--mc-bg-surface-raised)]"
-            >
-              <span className="flex-1 font-medium">{warp.name}</span>
-              <span className="font-data text-[12px] text-[var(--mc-text-muted)] mr-3">
-                {warp.dimension.replace('minecraft:', '')} · {Math.round(warp.x)}, {Math.round(warp.y)}, {Math.round(warp.z)}
-              </span>
-              <span className="text-[12px] text-[var(--mc-text-muted)] mr-3">by {warp.createdBy}</span>
-              <button
-                onClick={() => destroy(warp.name)}
-                className="btn-pop flex items-center gap-1.5 text-[12px] px-2.5 py-1 rounded-[var(--radius)] bg-[var(--mc-ember-500)] text-white transition-colors hover:bg-[var(--mc-ember-600,var(--mc-ember-500))]"
-              >
-                <Trash2 size={12} strokeWidth={2} />
-                Delete
-              </button>
-            </div>
-          ))}
-        </Card>
+        <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
+          <Panel title="Server warps" meta={`${warps.length} WARP${warps.length === 1 ? '' : 'S'}`} bodyClassName="">
+            {warps.length === 0 ? (
+              <EmptyState code="0 WARPS SET" className="pt-4">No warps yet.</EmptyState>
+            ) : (
+              <Rows>
+                {warps.map((warp) => (
+                  <Row key={warp.name} columns="minmax(0,1fr) auto">
+                    <div className="min-w-0">
+                      <Callsign className="block truncate">{warp.name}</Callsign>
+                      <span className="flex flex-wrap items-baseline gap-x-3 text-[13px] text-ink-2">
+                        <Coords
+                          x={Math.round(warp.x)}
+                          y={Math.round(warp.y)}
+                          z={Math.round(warp.z)}
+                          world={warp.dimension.replace('minecraft:', '')}
+                        />
+                        <span>by {warp.createdBy}</span>
+                      </span>
+                    </div>
+                    <RowAside>
+                      <button onClick={() => destroy(warp.name)} className="btn btn-danger btn-sm">
+                        Delete
+                      </button>
+                    </RowAside>
+                  </Row>
+                ))}
+              </Rows>
+            )}
+          </Panel>
 
-        <Card title="Create warp" icon={PlusCircle} accent="purple" padded className="h-fit">
-          <form onSubmit={submit} className="flex flex-col gap-3">
-            <label className="flex flex-col gap-1 text-[12px] text-[var(--mc-text-secondary)]">
-              Name
-              <input
-                value={data.name}
-                onChange={(e) => setData('name', e.target.value)}
-                className="font-data text-[13px] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] rounded-[8px] px-2.5 py-1.5 text-[var(--mc-text-primary)] outline-none transition-colors focus:border-[var(--mc-cyan-400)]"
-              />
-              {errors.name && <span className="text-[var(--mc-ember-500)]">{errors.name}</span>}
-            </label>
+          <Instrument label="CREATE WARP" className="h-fit">
+            <form onSubmit={submit} className="flex flex-col gap-4">
+              <h2 className="section-title">Create warp</h2>
+              <div>
+                <FieldHead htmlFor="warp-name" label="Name" fieldId="name" />
+                <input
+                  id="warp-name"
+                  value={data.name}
+                  onChange={(e) => setData('name', e.target.value)}
+                  aria-invalid={!!errors.name}
+                  className="field field--sm mono"
+                />
+                {errors.name && <p className="field-error">{errors.name}</p>}
+              </div>
 
-            <label className="flex flex-col gap-1 text-[12px] text-[var(--mc-text-secondary)]">
-              World
-              <input
-                value={data.world}
-                onChange={(e) => setData('world', e.target.value)}
-                className="font-data text-[13px] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] rounded-[8px] px-2.5 py-1.5 text-[var(--mc-text-primary)] outline-none transition-colors focus:border-[var(--mc-cyan-400)]"
-              />
-              {errors.world && <span className="text-[var(--mc-ember-500)]">{errors.world}</span>}
-            </label>
+              <div>
+                <FieldHead htmlFor="warp-world" label="World" fieldId="world" />
+                <input
+                  id="warp-world"
+                  value={data.world}
+                  onChange={(e) => setData('world', e.target.value)}
+                  aria-invalid={!!errors.world}
+                  className="field field--sm mono"
+                />
+                {errors.world && <p className="field-error">{errors.world}</p>}
+              </div>
 
-            <div className="grid grid-cols-3 gap-2">
-              {(['x', 'y', 'z'] as const).map((axis) => (
-                <label key={axis} className="flex flex-col gap-1 text-[12px] text-[var(--mc-text-secondary)]">
-                  {axis.toUpperCase()}
-                  <input
-                    type="number"
-                    value={data[axis]}
-                    onChange={(e) => setData(axis, e.target.value)}
-                    className="font-data text-[13px] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] rounded-[8px] px-2.5 py-1.5 text-[var(--mc-text-primary)] outline-none transition-colors focus:border-[var(--mc-cyan-400)]"
-                  />
-                  {errors[axis] && <span className="text-[var(--mc-ember-500)]">{errors[axis]}</span>}
-                </label>
-              ))}
-            </div>
+              <div className="grid grid-cols-3 gap-2">
+                {(['x', 'y', 'z'] as const).map((axis) => (
+                  <div key={axis}>
+                    <FieldHead htmlFor={`warp-${axis}`} label={axis.toUpperCase()} />
+                    <input
+                      id={`warp-${axis}`}
+                      type="number"
+                      value={data[axis]}
+                      onChange={(e) => setData(axis, e.target.value)}
+                      aria-invalid={!!errors[axis]}
+                      className="field field--sm mono"
+                    />
+                    {errors[axis] && <p className="field-error">{errors[axis]}</p>}
+                  </div>
+                ))}
+              </div>
 
-            <button
-              type="submit"
-              disabled={processing}
-              className="btn-pop mt-1 text-[13px] px-3 py-2 rounded-[var(--radius)] bg-[var(--mc-cyan-500)] text-[#0a1620] font-medium hover:bg-[var(--mc-cyan-400)] transition-colors disabled:opacity-50"
-            >
-              Create
-            </button>
-          </form>
-        </Card>
-      </div>
+              <SubmitButton pending={processing} pendingLabel="Creating" className="btn btn-primary btn-block">
+                Create
+              </SubmitButton>
+            </form>
+          </Instrument>
+        </div>
       )}
     </DashboardLayout>
   );

@@ -5,8 +5,8 @@ import Modal from '@/Components/Modal';
 import PrimaryButton from '@/Components/PrimaryButton';
 import SecondaryButton from '@/Components/SecondaryButton';
 import TextInput from '@/Components/TextInput';
+import { Notice, Panel, PendingLabel, StateWord, Well } from '@/Components/Station';
 import { router, useForm } from '@inertiajs/react';
-import { CheckCircle2, ShieldAlert } from 'lucide-react';
 import { FormEventHandler, useRef, useState } from 'react';
 
 /** Server-computed 2FA state from ProfileController::edit. The secret itself is only ever
@@ -96,107 +96,123 @@ export default function TwoFactorAuthenticationForm({
     };
 
     return (
-        <section className={className}>
-            <header>
-                <h2 className="font-display text-[14px] font-semibold text-[var(--mc-text-primary)]">
-                    Two-Factor Authentication
-                </h2>
-
-                <p className="mt-1 text-[13px] text-[var(--mc-text-muted)]">
-                    Require a code from an authenticator app (Google Authenticator, Authy,
-                    1Password and similar) in addition to your password or Discord login.
-                </p>
-            </header>
+        <Panel
+            title="Two-factor authentication"
+            meta="2FA"
+            className={className}
+            bodyClassName="pt-4"
+            action={
+                <StateWord
+                    tone={twoFactor.enabled ? 'ok' : twoFactor.pending ? 'warn' : 'off'}
+                    code={twoFactor.enabled ? 'ON' : twoFactor.pending ? 'SETUP' : 'OFF'}
+                    srLabel={
+                        twoFactor.enabled
+                            ? 'Two-factor authentication on'
+                            : twoFactor.pending
+                              ? 'Two-factor setup in progress'
+                              : 'Two-factor authentication off'
+                    }
+                />
+            }
+        >
+            <p className="text-ink-2">
+                Require a code from an authenticator app (Google Authenticator, Authy,
+                1Password and similar) in addition to your password or Discord login.
+            </p>
 
             {twoFactor.required && !twoFactor.enabled && (
-                <div className="mt-4 flex items-start gap-2.5 rounded-[var(--radius-lg)] border border-[var(--mc-ember-400)] bg-[var(--mc-ember-50)] px-4 py-3 text-[13px] text-[var(--mc-ember-500)]">
-                    <ShieldAlert size={16} className="mt-0.5 shrink-0" />
-                    <span>
-                        Admin accounts must turn on two-factor authentication before the
-                        dashboard unlocks.
-                    </span>
-                </div>
+                <Notice tone="hold" code="REQ" className="mt-4">
+                    Admin accounts must turn on two-factor authentication before the
+                    dashboard unlocks.
+                </Notice>
             )}
 
             {!twoFactor.enabled && !twoFactor.pending && (
-                <div className="mt-4">
-                    <PrimaryButton type="button" onClick={enable} disabled={enabling}>
-                        Enable
+                <div className="mt-5">
+                    <PrimaryButton type="button" onClick={enable} disabled={enabling} aria-busy={enabling}>
+                        {enabling ? <PendingLabel>Enabling</PendingLabel> : 'Enable'}
                     </PrimaryButton>
                 </div>
             )}
 
             {twoFactor.pending && (
-                <div className="mt-4 space-y-4">
-                    <p className="text-[13px] text-[var(--mc-text-secondary)]">
-                        Scan this QR code with your authenticator app, or enter the setup key
-                        manually. Then type the 6-digit code it shows to finish turning on
-                        two-factor authentication.
-                    </p>
+                <div className="instrument mt-6">
+                    <span className="instrument-label" aria-hidden="true">
+                        2FA SETUP
+                    </span>
+                    <div className="space-y-5">
+                        <p className="text-ink-2">
+                            Scan this QR code with your authenticator app, or enter the setup key
+                            manually. Then type the 6-digit code it shows to finish turning on
+                            two-factor authentication.
+                        </p>
 
-                    {twoFactor.qrCode && (
-                        <div className="inline-block rounded-[var(--radius)] bg-white p-2">
-                            <img
-                                src={twoFactor.qrCode}
-                                alt="Two-factor authentication QR code"
-                                width={192}
-                                height={192}
-                            />
-                        </div>
-                    )}
+                        {twoFactor.qrCode && (
+                            <div className="inline-block border border-rule-strong bg-white p-2">
+                                <img
+                                    src={twoFactor.qrCode}
+                                    alt="Two-factor authentication QR code"
+                                    width={192}
+                                    height={192}
+                                />
+                            </div>
+                        )}
 
-                    {twoFactor.setupKey && (
-                        <div className="text-[13px] text-[var(--mc-text-secondary)]">
-                            Setup key:{' '}
-                            <code className="break-all rounded bg-[var(--mc-bg-surface-raised)] px-1.5 py-0.5 font-mono text-[var(--mc-text-primary)]">
-                                {twoFactor.setupKey}
-                            </code>
-                        </div>
-                    )}
+                        {twoFactor.setupKey && (
+                            <div>
+                                <span className="field-label">Setup key</span>
+                                <Well className="mt-1.5">
+                                    <code className="callsign whitespace-normal break-all">
+                                        {twoFactor.setupKey}
+                                    </code>
+                                </Well>
+                            </div>
+                        )}
 
-                    <form onSubmit={confirm} className="space-y-3">
-                        <div>
-                            <InputLabel htmlFor="two_factor_code" value="Code" />
+                        <form onSubmit={confirm} className="space-y-4 border-t border-rule pt-5">
+                            <div>
+                                <InputLabel htmlFor="two_factor_code" value="Code" />
 
-                            <TextInput
-                                id="two_factor_code"
-                                type="text"
-                                inputMode="numeric"
-                                autoComplete="one-time-code"
-                                maxLength={6}
-                                value={confirmForm.data.code}
-                                onChange={(e) => confirmForm.setData('code', e.target.value)}
-                                className="mt-1 block w-40 font-mono tracking-widest"
-                            />
+                                <TextInput
+                                    id="two_factor_code"
+                                    type="text"
+                                    inputMode="numeric"
+                                    autoComplete="one-time-code"
+                                    maxLength={6}
+                                    value={confirmForm.data.code}
+                                    onChange={(e) => confirmForm.setData('code', e.target.value)}
+                                    className="mono mt-1.5 block w-44 tracking-[0.3em]"
+                                    aria-invalid={!!confirmForm.errors.code}
+                                />
 
-                            <InputError message={confirmForm.errors.code} className="mt-2" />
-                        </div>
+                                <InputError message={confirmForm.errors.code} className="mt-2" />
+                            </div>
 
-                        <div className="flex items-center gap-3">
-                            <PrimaryButton disabled={confirmForm.processing}>Confirm</PrimaryButton>
-                            <SecondaryButton onClick={cancelSetup}>Cancel</SecondaryButton>
-                        </div>
-                    </form>
+                            <div className="flex flex-wrap items-center gap-3">
+                                <PrimaryButton disabled={confirmForm.processing}>Confirm</PrimaryButton>
+                                <SecondaryButton onClick={cancelSetup}>Cancel</SecondaryButton>
+                            </div>
+                        </form>
+                    </div>
                 </div>
             )}
 
             {twoFactor.enabled && (
-                <div className="mt-4 space-y-4">
-                    <div className="flex items-center gap-2 rounded-[var(--radius)] border border-[var(--mc-moss-400,var(--mc-moss-500))] bg-[var(--mc-moss-50)] px-3 py-2 text-[13px] text-[var(--mc-moss-500)]">
-                        <CheckCircle2 size={16} className="shrink-0" />
+                <div className="mt-5 space-y-5">
+                    <Notice tone="ok">
                         Two-factor authentication is on.
                         {twoFactor.recoveryCodesRemaining !== null &&
                             ` ${twoFactor.recoveryCodesRemaining} recovery code${twoFactor.recoveryCodesRemaining === 1 ? '' : 's'} left.`}
-                    </div>
+                    </Notice>
 
                     {twoFactor.recoveryCodes && twoFactor.recoveryCodes.length > 0 && (
-                        <div className="space-y-2">
-                            <p className="text-[13px] font-medium text-[var(--mc-text-primary)]">
+                        <div className="space-y-3">
+                            <Notice tone="hold" code="SAVE">
                                 Save these recovery codes somewhere safe now. They will not be
                                 shown again. Each one lets you log in once if you lose access to
                                 your authenticator app.
-                            </p>
-                            <ul className="grid grid-cols-1 gap-1 rounded-[var(--radius)] bg-[var(--mc-bg-surface-raised)] p-3 font-mono text-[13px] text-[var(--mc-text-primary)] sm:grid-cols-2">
+                            </Notice>
+                            <ul className="well mono grid grid-cols-1 gap-1 text-[14px] text-ink sm:grid-cols-2">
                                 {twoFactor.recoveryCodes.map((code) => (
                                     <li key={code}>{code}</li>
                                 ))}
@@ -216,95 +232,101 @@ export default function TwoFactorAuthenticationForm({
             )}
 
             <Modal show={passwordAction !== null} onClose={closeModal}>
-                <form onSubmit={submitPassword} className="p-6">
-                    <h2 className="font-display text-[14px] font-semibold text-[var(--mc-text-primary)]">
-                        {passwordAction === 'regenerate'
-                            ? 'Generate new recovery codes?'
-                            : 'Disable two-factor authentication?'}
-                    </h2>
+                <form onSubmit={submitPassword}>
+                    <div className="dialog-head">
+                        <h2 className="section-title">
+                            {passwordAction === 'regenerate'
+                                ? 'Generate new recovery codes?'
+                                : 'Disable two-factor authentication?'}
+                        </h2>
+                    </div>
 
-                    <p className="mt-1 text-[13px] text-[var(--mc-text-muted)]">
-                        {passwordAction === 'regenerate'
-                            ? 'Your current recovery codes will stop working.'
-                            : twoFactor.required
-                              ? 'Admin accounts cannot use the dashboard without two-factor authentication, so you will have to set it up again.'
-                              : 'Your account will be protected by your password only.'}{' '}
-                        {useAppCode
-                            ? 'Enter the current code from your authenticator app to continue.'
-                            : 'Enter your current password to continue.'}
-                    </p>
+                    <div className="dialog-body">
+                        <p className="text-ink-2">
+                            {passwordAction === 'regenerate'
+                                ? 'Your current recovery codes will stop working.'
+                                : twoFactor.required
+                                  ? 'Admin accounts cannot use the dashboard without two-factor authentication, so you will have to set it up again.'
+                                  : 'Your account will be protected by your password only.'}{' '}
+                            {useAppCode
+                                ? 'Enter the current code from your authenticator app to continue.'
+                                : 'Enter your current password to continue.'}
+                        </p>
 
-                    {useAppCode ? (
-                        <div className="mt-6">
-                            <InputLabel
-                                htmlFor="two_factor_identity_code"
-                                value="Code from your authenticator app"
-                                className="sr-only"
-                            />
+                        {useAppCode ? (
+                            <div className="mt-5">
+                                <InputLabel
+                                    htmlFor="two_factor_identity_code"
+                                    value="Code from your authenticator app"
+                                    className="sr-only"
+                                />
 
-                            <TextInput
-                                id="two_factor_identity_code"
-                                type="text"
-                                name="code"
-                                ref={appCodeInput}
-                                inputMode="numeric"
-                                autoComplete="one-time-code"
-                                maxLength={6}
-                                value={passwordForm.data.code}
-                                onChange={(e) => passwordForm.setData('code', e.target.value)}
-                                className="mt-1 block w-40 font-mono tracking-widest"
-                                isFocused
-                                placeholder="123456"
-                            />
+                                <TextInput
+                                    id="two_factor_identity_code"
+                                    type="text"
+                                    name="code"
+                                    ref={appCodeInput}
+                                    inputMode="numeric"
+                                    autoComplete="one-time-code"
+                                    maxLength={6}
+                                    value={passwordForm.data.code}
+                                    onChange={(e) => passwordForm.setData('code', e.target.value)}
+                                    className="mono block w-44 tracking-[0.3em]"
+                                    isFocused
+                                    placeholder="123456"
+                                    aria-invalid={!!passwordForm.errors.code}
+                                />
 
-                            <InputError message={passwordForm.errors.code} className="mt-2" />
-                        </div>
-                    ) : (
-                        <div className="mt-6">
-                            <InputLabel htmlFor="two_factor_password" value="Password" className="sr-only" />
+                                <InputError message={passwordForm.errors.code} className="mt-2" />
+                            </div>
+                        ) : (
+                            <div className="mt-5">
+                                <InputLabel htmlFor="two_factor_password" value="Password" className="sr-only" />
 
-                            <TextInput
-                                id="two_factor_password"
-                                type="password"
-                                name="password"
-                                ref={passwordInput}
-                                value={passwordForm.data.password}
-                                onChange={(e) => passwordForm.setData('password', e.target.value)}
-                                className="mt-1 block w-3/4"
-                                autoComplete="current-password"
-                                isFocused
-                                placeholder="Password"
-                            />
+                                <TextInput
+                                    id="two_factor_password"
+                                    type="password"
+                                    name="password"
+                                    ref={passwordInput}
+                                    value={passwordForm.data.password}
+                                    onChange={(e) => passwordForm.setData('password', e.target.value)}
+                                    className="block w-full sm:w-3/4"
+                                    autoComplete="current-password"
+                                    isFocused
+                                    placeholder="Password"
+                                    aria-invalid={!!passwordForm.errors.password}
+                                />
 
-                            <InputError message={passwordForm.errors.password} className="mt-2" />
-                        </div>
-                    )}
+                                <InputError message={passwordForm.errors.password} className="mt-2" />
+                            </div>
+                        )}
 
-                    <button
-                        type="button"
-                        onClick={toggleAppCode}
-                        className="mt-3 text-[13px] text-[var(--mc-text-muted)] underline hover:text-[var(--mc-text-primary)]"
-                    >
-                        {useAppCode
-                            ? 'Use your password instead'
-                            : 'Use a code from your authenticator app instead'}
-                    </button>
+                        <button
+                            type="button"
+                            onClick={toggleAppCode}
+                            className="btn btn-ghost btn-sm mt-3 -ml-3"
+                        >
+                            {useAppCode
+                                ? 'Use your password instead'
+                                : 'Use a code from your authenticator app instead'}
+                        </button>
+                    </div>
 
-                    <div className="mt-6 flex justify-end">
+                    <div className="dialog-foot">
                         <SecondaryButton onClick={closeModal}>Cancel</SecondaryButton>
 
                         {passwordAction === 'regenerate' ? (
-                            <PrimaryButton className="ms-3" disabled={passwordForm.processing}>
+                            <PrimaryButton disabled={passwordForm.processing}>
                                 Regenerate
                             </PrimaryButton>
                         ) : (
-                            <DangerButton className="ms-3" disabled={passwordForm.processing}>
+                            <DangerButton disabled={passwordForm.processing}>
                                 Disable
                             </DangerButton>
                         )}
                     </div>
                 </form>
             </Modal>
-        </section>
+        </Panel>
     );
 }

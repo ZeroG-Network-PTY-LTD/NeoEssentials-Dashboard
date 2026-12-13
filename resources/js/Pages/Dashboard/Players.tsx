@@ -1,12 +1,32 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { Fragment, useEffect, useState } from 'react';
 import DashboardLayout from '@/Layouts/DashboardLayout';
-import Card from '@/Components/Dashboard/Card';
-import PageHeading from '@/Components/Dashboard/PageHeading';
-import Badge from '@/Components/Dashboard/Badge';
 import { useMcEvents } from '@/lib/useMcLive';
 import type { Home, McPlayer, OfflinePlayer, PermissionGroup, PlayerLookupResult } from '@/types/minecraft';
-import { Users, Clock, Search, HeartPulse, MoreHorizontal, Home as HomeIcon, VolumeX, LogOut, ShieldBan, Gamepad2, UserCog } from 'lucide-react';
+import {
+  Acquiring,
+  Board,
+  ChartBand,
+  Coords,
+  EmptyState,
+  FieldHead,
+  FieldHelp,
+  Instrument,
+  Notice,
+  Panel,
+  PendingLabel,
+  PlayerHead,
+  Presence,
+  Row,
+  Rows,
+  Select,
+  Slug,
+  Telemetry,
+  Uuid,
+  RANK_CODE,
+  gamemodeCode,
+  gamemodeLabel,
+} from '@/Components/Station';
 
 type Gamemode = 'survival' | 'creative' | 'adventure' | 'spectator';
 
@@ -17,14 +37,6 @@ interface Props {
   lookupResult: PlayerLookupResult | null;
   groups: PermissionGroup[];
 }
-
-const RANK_STYLE: Record<string, string> = {
-  owner: 'bg-[var(--mc-ember-50)] text-[var(--mc-ember-500)]',
-  op: 'bg-[var(--mc-ember-50)] text-[var(--mc-ember-500)]',
-  mod: 'bg-[var(--mc-cyan-50)] text-[var(--mc-cyan-500)]',
-  vip: 'bg-[var(--mc-moss-50)] text-[var(--mc-moss-500)]',
-  player: 'bg-[var(--mc-bg-surface-raised)] text-[var(--mc-text-secondary)]',
-};
 
 type ActionType = 'kick' | 'ban' | 'mute';
 
@@ -41,7 +53,7 @@ const ACTION_LABEL: Record<ActionType, string> = {
 
 /**
  * The inline "dropdown" preview shown when expanding a row in Online now / Recently
- * offline, or after a "Look up a player" search — one shared body so all three give the
+ * offline, or after a "Look up a player" search: one shared body so all three give the
  * same effect instead of three separately-built previews. `live` (an already-known
  * McPlayer) skips the balance fetch and unlocks health/position/playtime; without it,
  * both balance and group are fetched on mount.
@@ -77,58 +89,41 @@ function PlayerPreview({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [username]);
 
+  const items: { label: string; value: React.ReactNode; wide?: boolean }[] = [
+    { label: 'UUID', value: <span className="break-all">{uuid}</span>, wide: true },
+    { label: 'Balance', value: balance !== undefined ? `$${balance}` : '…' },
+    { label: 'Group', value: group ?? '…' },
+  ];
+  if (live) {
+    items.push(
+      { label: 'Health', value: `${live.health.toFixed(0)}/${live.maxHealth.toFixed(0)} HP` },
+      {
+        label: 'Position',
+        value: (
+          <Coords
+            x={Math.round(live.x)}
+            y={Math.round(live.y)}
+            z={Math.round(live.z)}
+            world={live.dimension}
+          />
+        ),
+      },
+      { label: 'Playtime', value: `${live.playtimeMinutes} min` },
+    );
+  }
+
   return (
-    <div className="text-[13px]">
-      <div className="flex items-center gap-2.5">
-        <img
-          src={`https://mc-heads.net/avatar/${uuid}/32`}
-          alt=""
-          className="h-6 w-6 rounded-[5px] shrink-0 [image-rendering:pixelated] border border-[var(--mc-border-strong)]"
-        />
-        <span className="font-medium">{username}</span>
-        <Badge variant={online ? 'moss' : 'neutral'} dot={online}>
-          {online ? 'online' : 'offline'}
-        </Badge>
-        {!online && lastSeen && (
-          <span className="text-[12px] text-[var(--mc-text-muted)]">Last seen {lastSeen}</span>
-        )}
+    <div className="text-[14px]">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        <PlayerHead uuid={uuid} size={24} />
+        <span className="callsign">{username}</span>
+        <Presence online={online} />
+        {!online && lastSeen && <span className="readout text-ink-2">Last seen {lastSeen}</span>}
       </div>
 
-      <div className="mt-3 pt-3 border-t border-[var(--mc-border)] grid grid-cols-2 gap-x-4 gap-y-2 font-data text-[12px]">
-        <div>
-          <span className="text-[var(--mc-text-muted)]">UUID: </span>
-          <span className="break-all">{uuid}</span>
-        </div>
-        <div>
-          <span className="text-[var(--mc-text-muted)]">Balance: </span>
-          {balance !== undefined ? `$${balance}` : '…'}
-        </div>
-        <div>
-          <span className="text-[var(--mc-text-muted)]">Group: </span>
-          {group ?? '…'}
-        </div>
-        {live && (
-          <>
-            <div>
-              <span className="text-[var(--mc-text-muted)]">Health: </span>
-              {live.health.toFixed(0)}/{live.maxHealth.toFixed(0)}
-            </div>
-            <div>
-              <span className="text-[var(--mc-text-muted)]">Position: </span>
-              {live.x.toFixed(0)}, {live.y.toFixed(0)}, {live.z.toFixed(0)} · {live.dimension}
-            </div>
-            <div>
-              <span className="text-[var(--mc-text-muted)]">Playtime: </span>
-              {live.playtimeMinutes} min
-            </div>
-          </>
-        )}
-      </div>
+      <Telemetry className="mt-3" items={items} />
 
-      <Link
-        href={route('lookup', { player: username })}
-        className="mt-3 inline-flex items-center gap-1.5 text-[12px] text-[var(--mc-cyan-400)] hover:underline"
-      >
+      <Link href={route('lookup', { player: username })} className="link mt-3 inline-block text-[13px]">
         Full profile →
       </Link>
     </div>
@@ -149,10 +144,10 @@ export default function Players({ players, offlinePlayers, lookupQuery, lookupRe
   const [groupSaving, setGroupSaving] = useState(false);
   const [gamemodeSaving, setGamemodeSaving] = useState(false);
   // Which player's inline "dropdown" preview (PlayerPreview) is expanded, in either the
-  // Online now table or the Recently offline list — null when none is.
+  // Online now table or the Recently offline list: null when none is.
   const [expandedUuid, setExpandedUuid] = useState<string | null>(null);
 
-  // Live join/leave only tells us *that* it happened, not the full player record — a partial
+  // Live join/leave only tells us *that* it happened, not the full player record: a partial
   // reload of just these two props is the cheapest correct way to reflect it (no-ops when
   // Reverb isn't configured, same as Overview.tsx).
   useMcEvents((payload) => {
@@ -256,230 +251,221 @@ export default function Players({ players, offlinePlayers, lookupQuery, lookupRe
     });
   };
 
+
   return (
     <DashboardLayout>
       <Head title="Players" />
-      <PageHeading title="Players" icon={Users} count={players.length} subtitle="Online players and remote moderation actions." />
+      <ChartBand
+        title="Players"
+        kicker={`PLAYERS · ${players.length} ONLINE · ${offlinePlayers.length} ON FILE`}
+        subtitle="Online players and remote moderation actions."
+        aside={
+          <p className="readout text-ink-2">
+            <span className="text-ink">{players.length}</span> TOTAL
+          </p>
+        }
+      />
 
-      <Card title="Online now" icon={Users}>
-        <div className="overflow-x-auto">
-          <table className="w-full text-[13px]" style={{ tableLayout: 'fixed', minWidth: '640px' }}>
-            <thead>
-              <tr className="text-left text-[11px] text-[var(--mc-text-muted)] border-b border-[var(--mc-border)]">
-                <th className="px-4 py-2.5 font-normal" style={{ width: '26%' }}>Player</th>
-                <th className="px-4 py-2.5 font-normal" style={{ width: '14%' }}>Rank</th>
-                <th className="px-4 py-2.5 font-normal" style={{ width: '16%' }}>Health</th>
-                <th className="px-4 py-2.5 font-normal" style={{ width: '26%' }}>Position</th>
-                <th className="px-4 py-2.5 font-normal" style={{ width: '18%' }}>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {players.map((p) => (
-                <Fragment key={p.uuid}>
-                  <tr
-                    onClick={() => setExpandedUuid((cur) => (cur === p.uuid ? null : p.uuid))}
-                    className="cursor-pointer border-b border-[var(--mc-border)] last:border-0 transition-colors hover:bg-[var(--mc-bg-surface-raised)]"
-                  >
-                    <td className="px-4 py-2.5">
-                      <div className="flex items-center gap-2.5">
-                        <img
-                          src={`https://mc-heads.net/avatar/${p.uuid}/32`}
-                          alt=""
-                          className="h-6 w-6 rounded-[5px] shrink-0 [image-rendering:pixelated] border border-[var(--mc-border-strong)]"
-                        />
-                        {p.username}
-                      </div>
-                    </td>
-                    <td className="px-4 py-2.5">
-                      <span className={`text-[11px] px-2 py-0.5 rounded-full ${RANK_STYLE[p.rank]}`}>
-                        {p.rank}
-                      </span>
-                    </td>
-                    <td className="px-4 py-2.5 font-data text-[12px]">
-                      <span className="inline-flex items-center gap-1.5">
-                        <HeartPulse size={12} className="text-[var(--mc-ember-400)]" />
-                        {p.health.toFixed(0)}/{p.maxHealth.toFixed(0)}
-                      </span>
-                    </td>
-                    <td className="px-4 py-2.5 font-data text-[12px] text-[var(--mc-text-secondary)]">
-                      {p.x.toFixed(0)}, {p.y.toFixed(0)}, {p.z.toFixed(0)} · {p.dimension}
-                    </td>
-                    <td className="px-4 py-2.5">
-                      <div className="flex gap-2" onClick={(e) => e.stopPropagation()}>
-                        <button
-                          onClick={() => heal(p.uuid)}
-                          className="text-[11px] px-2 py-1 rounded-[6px] border border-[var(--mc-border-strong)] hover:border-[var(--mc-cyan-400)] hover:text-[var(--mc-cyan-400)] transition-colors"
-                        >
-                          Heal
-                        </button>
-                        <button
-                          onClick={() => openMore(p)}
-                          className="flex items-center gap-1 text-[11px] px-2 py-1 rounded-[6px] border border-[var(--mc-border-strong)] hover:bg-[var(--mc-bg-surface)] transition-colors"
-                        >
-                          <MoreHorizontal size={12} />
-                          More
-                        </button>
-                      </div>
+      <Panel title="Online now" meta={`${players.length} ONLINE`} bodyClassName="">
+        <Board minWidth={640} className="table-fixed">
+          <thead>
+            <tr>
+              <th style={{ width: '26%' }}>Player</th>
+              <th style={{ width: '14%' }}>Rank</th>
+              <th className="num" style={{ width: '16%' }}>Health</th>
+              <th style={{ width: '26%' }}>Position</th>
+              <th style={{ width: '18%' }}>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {players.map((p) => (
+              <Fragment key={p.uuid}>
+                <tr
+                  data-status="online"
+                  aria-expanded={expandedUuid === p.uuid}
+                  onClick={() => setExpandedUuid((cur) => (cur === p.uuid ? null : p.uuid))}
+                  className="cursor-pointer"
+                >
+                  <td>
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <PlayerHead uuid={p.uuid} size={20} />
+                      <span className="callsign cell-ellipsis">{p.username}</span>
+                    </div>
+                  </td>
+                  <td>
+                    <Slug title={p.rank}>{RANK_CODE[p.rank] ?? p.rank}</Slug>
+                  </td>
+                  <td className="num">
+                    {p.health.toFixed(0)}/{p.maxHealth.toFixed(0)}
+                    <span className="unit"> HP</span>
+                  </td>
+                  <td className="cell-ellipsis">
+                    <Coords
+                      x={Math.round(p.x)}
+                      y={Math.round(p.y)}
+                      z={Math.round(p.z)}
+                      world={p.dimension}
+                      className="text-[12px] text-ink-2"
+                    />
+                  </td>
+                  <td>
+                    <div className="flex gap-2" onClick={(e) => e.stopPropagation()}>
+                      <button type="button" onClick={() => heal(p.uuid)} className="btn btn-secondary btn-sm">
+                        Heal
+                      </button>
+                      <button type="button" onClick={() => openMore(p)} className="btn btn-ghost btn-sm">
+                        More
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+                {expandedUuid === p.uuid && (
+                  <tr className="bg-panel-2">
+                    <td colSpan={5} className="!py-4">
+                      <PlayerPreview uuid={p.uuid} username={p.username} online live={p} />
                     </td>
                   </tr>
-                  {expandedUuid === p.uuid && (
-                    <tr className="border-b border-[var(--mc-border)] last:border-0 bg-[var(--mc-bg-surface-raised)]">
-                      <td colSpan={5} className="px-4 py-3.5">
-                        <PlayerPreview uuid={p.uuid} username={p.username} online live={p} />
-                      </td>
-                    </tr>
-                  )}
-                </Fragment>
-              ))}
-            </tbody>
-          </table>
-          {players.length === 0 && (
-            <div className="px-4 py-8 text-center text-[13px] text-[var(--mc-text-muted)]">
-              Nobody's online right now.
-            </div>
-          )}
-        </div>
-      </Card>
+                )}
+              </Fragment>
+            ))}
+          </tbody>
+        </Board>
+        {players.length === 0 && (
+          <EmptyState className="pt-4" code="NOTHING ON THIS FREQUENCY">
+            Nobody's online right now.
+          </EmptyState>
+        )}
+      </Panel>
 
-      {/* Recently-active offline players — shown by default, no lookup needed for the common case */}
-      <div className="mt-6">
-        <Card title={`Recently offline (${offlinePlayers.length})`} icon={Clock} accent="purple">
-          {offlinePlayers.length === 0 && (
-            <div className="px-4 py-8 text-center text-[13px] text-[var(--mc-text-muted)]">
-              No recently-active offline players on file.
-            </div>
-          )}
-          {offlinePlayers.map((p) => (
-            <div key={p.uuid} className="border-b border-[var(--mc-border)] last:border-0">
-              <div
-                onClick={() => setExpandedUuid((cur) => (cur === p.uuid ? null : p.uuid))}
-                className="flex cursor-pointer items-center gap-2.5 px-4 py-2.5 text-[13px] transition-colors hover:bg-[var(--mc-bg-surface-raised)]"
-              >
-                <img
-                  src={`https://mc-heads.net/avatar/${p.uuid}/28`}
-                  alt=""
-                  className="h-5 w-5 rounded-[4px] shrink-0 [image-rendering:pixelated] border border-[var(--mc-border-strong)] grayscale opacity-80"
-                />
-                <span className="font-medium">{p.username}</span>
-                <span className="ml-auto text-[12px] text-[var(--mc-text-muted)]">Last seen {p.lastSeen}</span>
-              </div>
-              {expandedUuid === p.uuid && (
-                <div className="bg-[var(--mc-bg-surface-raised)] px-4 py-3.5">
-                  <PlayerPreview uuid={p.uuid} username={p.username} online={false} lastSeen={p.lastSeen} />
-                </div>
-              )}
-            </div>
-          ))}
-        </Card>
-      </div>
+      {/* Recently-active offline players: shown by default, no lookup needed for the common case */}
+      <Panel className="mt-12" title="Recently offline" meta={`${offlinePlayers.length} ON FILE`} bodyClassName="">
+        {offlinePlayers.length === 0 ? (
+          <EmptyState className="pt-4" code="NO CONTACTS ON FILE">
+            No recently-active offline players on file.
+          </EmptyState>
+        ) : (
+          <Rows>
+            {offlinePlayers.map((p) => (
+              <Fragment key={p.uuid}>
+                <Row
+                  status="offline"
+                  columns="auto minmax(0,1fr) auto"
+                  aria-expanded={expandedUuid === p.uuid}
+                  onClick={() => setExpandedUuid((cur) => (cur === p.uuid ? null : p.uuid))}
+                  className="cursor-pointer items-center hover:bg-panel-2"
+                >
+                  <PlayerHead uuid={p.uuid} size={20} className="grayscale" />
+                  <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                    <span className="callsign">{p.username}</span>
+                    <Presence online={false} compact />
+                  </span>
+                  <span className="readout text-ink-2">Last seen {p.lastSeen}</span>
+                </Row>
+                {expandedUuid === p.uuid && (
+                  <li className="border-b border-rule bg-panel-2 px-4 py-4">
+                    <PlayerPreview uuid={p.uuid} username={p.username} online={false} lastSeen={p.lastSeen} />
+                  </li>
+                )}
+              </Fragment>
+            ))}
+          </Rows>
+        )}
+      </Panel>
 
-      {/* Lookup — for servers with more players than the offline roster's cap above */}
-      <div className="mt-6">
-        <Card title="Look up a player" icon={Search} accent="cyan" padded>
-          <form onSubmit={runLookup} className="flex gap-1.5">
-            <input
-              value={lookupInput}
-              onChange={(e) => setLookupInput(e.target.value)}
-              placeholder="Username (online, offline, or never joined)"
-              className="flex-1 font-data text-[13px] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] rounded-[8px] px-2.5 py-1.5 text-[var(--mc-text-primary)] outline-none transition-colors focus:border-[var(--mc-cyan-400)]"
-            />
-            <button
-              type="submit"
-              className="btn-pop text-[13px] px-3 py-1.5 rounded-[var(--radius)] bg-[var(--mc-cyan-500)] text-[#0a1620] font-medium hover:bg-[var(--mc-cyan-400)] transition-colors"
-            >
-              Look up
-            </button>
-          </form>
-          {lookupQuery && (
-            <div className="mt-3 pt-3 border-t border-[var(--mc-border)]">
-              {!lookupResult?.success ? (
-                <div className="text-[13px] text-[var(--mc-ember-500)]">
-                  {lookupResult?.message ?? `Could not find a player named '${lookupQuery}'.`}
-                </div>
-              ) : (
-                <PlayerPreview
-                  uuid={lookupResult.uuid!}
-                  username={lookupResult.username!}
-                  online={!!lookupResult.online}
-                  lastSeen={lookupResult.lastSeen}
-                  live={players.find((p) => p.uuid === lookupResult.uuid)}
-                />
-              )}
-            </div>
-          )}
-        </Card>
-      </div>
-
-      {/* Action menu — pick which action to take on this player */}
-      {selected && (
-        <div
-          className="fixed inset-0 bg-black/60 backdrop-blur-[2px] flex items-center justify-center z-10"
-          onClick={() => setSelected(null)}
-        >
-          <div
-            className="dash-card p-5 w-80"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center gap-2.5 mb-3">
-              <img
-                src={`https://mc-heads.net/avatar/${selected.uuid}/40`}
-                alt=""
-                className="h-8 w-8 rounded-[7px] [image-rendering:pixelated] border border-[var(--mc-border-strong)]"
+      {/* Lookup: for servers with more players than the offline roster's cap above */}
+      <Instrument className="mt-12" label="PLAYER LOOKUP">
+        <h2 className="section-title mb-3">Look up a player</h2>
+        <form onSubmit={runLookup} className="flex flex-wrap gap-2">
+          <label htmlFor="player-lookup" className="sr-only">
+            Username
+          </label>
+          <input
+            id="player-lookup"
+            value={lookupInput}
+            onChange={(e) => setLookupInput(e.target.value)}
+            placeholder="Username (online, offline, or never joined)"
+            className="field mono min-w-0 flex-1"
+          />
+          <button type="submit" className="btn btn-primary">
+            Look up
+          </button>
+        </form>
+        {lookupQuery && (
+          <div className="mt-4 border-t border-rule pt-4">
+            {!lookupResult?.success ? (
+              <Notice tone="err" code="ERR · 404">
+                {lookupResult?.message ?? `Could not find a player named '${lookupQuery}'.`}
+              </Notice>
+            ) : (
+              <PlayerPreview
+                uuid={lookupResult.uuid!}
+                username={lookupResult.username!}
+                online={!!lookupResult.online}
+                lastSeen={lookupResult.lastSeen}
+                live={players.find((p) => p.uuid === lookupResult.uuid)}
               />
-              <div className="font-display text-[15px] font-semibold">{selected.username}</div>
+            )}
+          </div>
+        )}
+      </Instrument>
+
+      {/* Action menu: pick which action to take on this player */}
+      {selected && (
+        <div className="scrim z-10 flex items-center justify-center p-4" onClick={() => setSelected(null)}>
+          <div className="dialog w-80 max-w-full" onClick={(e) => e.stopPropagation()}>
+            <div className="dialog-head items-center">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <PlayerHead uuid={selected.uuid} size={28} />
+                <h2 className="section-title truncate">{selected.username}</h2>
+              </div>
+              <Uuid value={selected.uuid} className="text-[12px]" />
             </div>
-            <div className="flex flex-col gap-2">
+            <div className="dialog-body flex flex-col gap-2">
               <button
+                type="button"
                 onClick={() => { heal(selected.uuid); setSelected(null); }}
-                className="flex items-center gap-2 text-[13px] px-3 py-2 rounded-[var(--radius)] border border-[var(--mc-border-strong)] hover:bg-[var(--mc-bg-surface-raised)] text-left transition-colors"
+                className="btn btn-secondary btn-block !justify-start"
               >
-                <HeartPulse size={14} className="text-[var(--mc-ember-400)]" />
                 Heal and feed
               </button>
-              <button
-                onClick={() => viewHomes(selected)}
-                className="flex items-center gap-2 text-[13px] px-3 py-2 rounded-[var(--radius)] border border-[var(--mc-border-strong)] hover:bg-[var(--mc-bg-surface-raised)] text-left transition-colors"
-              >
-                <HomeIcon size={14} className="text-[var(--mc-cyan-400)]" />
+              <button type="button" onClick={() => viewHomes(selected)} className="btn btn-secondary btn-block !justify-start">
                 View homes
               </button>
               <button
+                type="button"
                 onClick={() => openConfirm('mute', selected)}
-                className="flex items-center gap-2 text-[13px] px-3 py-2 rounded-[var(--radius)] border border-[var(--mc-border-strong)] hover:bg-[var(--mc-bg-surface-raised)] text-left transition-colors"
+                className="btn btn-secondary btn-block !justify-start"
               >
-                <VolumeX size={14} className="text-[var(--mc-purple-400)]" />
                 Mute
               </button>
 
-              <div className="mt-1 pt-2 border-t border-[var(--mc-border)]">
-                <div className="flex items-center gap-2 text-[11px] text-[var(--mc-text-muted)] mb-1.5">
-                  <Gamepad2 size={13} />
-                  Game mode
-                </div>
+              <div className="mt-1 border-t border-rule pt-3">
+                <FieldHead label="Game mode" fieldId="GAMEMODE" />
                 <div className="grid grid-cols-2 gap-1.5">
                   {(['survival', 'creative', 'adventure', 'spectator'] as Gamemode[]).map((gm) => (
                     <button
                       key={gm}
+                      type="button"
                       disabled={gamemodeSaving}
                       onClick={() => changeGamemode(selected, gm)}
-                      className="text-[12px] px-2 py-1.5 rounded-[6px] border border-[var(--mc-border-strong)] hover:bg-[var(--mc-bg-surface-raised)] capitalize disabled:opacity-50 transition-colors"
+                      className="btn btn-secondary btn-sm !justify-start"
                     >
-                      {gm}
+                      <span className="code-micro text-ink-2" aria-hidden="true">{gamemodeCode(gm)}</span>
+                      {gamemodeLabel(gm)}
                     </button>
                   ))}
                 </div>
               </div>
 
-              <div className="mt-1 pt-2 border-t border-[var(--mc-border)]">
-                <div className="flex items-center gap-2 text-[11px] text-[var(--mc-text-muted)] mb-1.5">
-                  <UserCog size={13} />
-                  Permission group
-                </div>
-                <select
+              <div className="mt-1 border-t border-rule pt-3">
+                <FieldHead htmlFor="player-group" label="Permission group" fieldId="GROUP" />
+                <Select
+                  id="player-group"
+                  compact
                   value={currentGroup ?? ''}
                   disabled={groupSaving || groups.length === 0}
                   onChange={(e) => changeGroup(selected, e.target.value)}
-                  className="w-full text-[13px] px-2.5 py-1.5 rounded-[6px] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] outline-none focus:border-[var(--mc-cyan-400)] disabled:opacity-50"
+                  className="w-full"
                 >
                   <option value="" disabled>
                     {groups.length === 0 ? 'Loading groups…' : currentGroup === null ? 'Unknown' : 'Select group'}
@@ -487,152 +473,143 @@ export default function Players({ players, offlinePlayers, lookupQuery, lookupRe
                   {groups.map((g) => (
                     <option key={g.name} value={g.name}>{g.name}</option>
                   ))}
-                </select>
+                </Select>
               </div>
 
-              <button
-                onClick={() => openConfirm('kick', selected)}
-                className="flex items-center gap-2 text-[13px] px-3 py-2 rounded-[var(--radius)] border border-[var(--mc-border-strong)] hover:bg-[var(--mc-bg-surface-raised)] text-left transition-colors"
-              >
-                <LogOut size={14} className="text-[var(--mc-text-muted)]" />
-                Kick
-              </button>
-              <button
-                onClick={() => openConfirm('ban', selected)}
-                className="flex items-center gap-2 text-[13px] px-3 py-2 rounded-[var(--radius)] border border-[var(--mc-ember-400)] text-[var(--mc-ember-500)] hover:bg-[var(--mc-ember-50)] text-left transition-colors"
-              >
-                <ShieldBan size={14} />
-                Ban
-              </button>
-              <Link
-                href={route('lookup', { player: selected.username })}
-                className="mt-1 flex items-center justify-center gap-2 text-[13px] px-3 py-2 rounded-[var(--radius)] bg-[var(--mc-cyan-500)] text-[#0a1620] font-medium hover:bg-[var(--mc-cyan-400)] text-left transition-colors"
-              >
-                <UserCog size={14} />
-                Full profile
-              </Link>
+              <div className="mt-1 flex flex-col gap-2 border-t border-rule pt-3">
+                <button
+                  type="button"
+                  onClick={() => openConfirm('kick', selected)}
+                  className="btn btn-secondary btn-block !justify-start"
+                >
+                  Kick
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openConfirm('ban', selected)}
+                  className="btn btn-danger btn-block !justify-start"
+                >
+                  Ban
+                </button>
+                <Link href={route('lookup', { player: selected.username })} className="btn btn-primary btn-block mt-1">
+                  Full profile <span className="btn-glyph" aria-hidden="true">→</span>
+                </Link>
+              </div>
             </div>
           </div>
         </div>
       )}
 
-      {/* Confirm dialog — collects reason/duration, then submits the action */}
+      {/* Confirm dialog: collects reason/duration, then submits the action */}
       {pending && (
-        <div
-          className="fixed inset-0 bg-black/60 backdrop-blur-[2px] flex items-center justify-center z-20"
-          onClick={closeConfirm}
-        >
-          <div
-            className="dash-card p-5 w-96"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="font-display text-[15px] font-semibold mb-1">
-              {ACTION_LABEL[pending.type]} {pending.player.username}?
+        <div className="scrim z-20 flex items-center justify-center p-4" onClick={closeConfirm}>
+          <div className="dialog w-96 max-w-full" onClick={(e) => e.stopPropagation()}>
+            <div className="dialog-head">
+              <h2 className="section-title">
+                {ACTION_LABEL[pending.type]} {pending.player.username}?
+              </h2>
+              <span className="code-micro text-ink-2">
+                {pending.type === 'ban' ? 'BAN' : pending.type === 'kick' ? 'KCK' : 'MUT'}
+              </span>
             </div>
-            <div className="text-[12px] text-[var(--mc-text-muted)] mb-4">
-              {pending.type === 'ban'
-                ? 'This immediately removes the player and prevents them from rejoining.'
-                : pending.type === 'kick'
-                ? 'This disconnects the player; they can rejoin immediately.'
-                : 'This prevents the player from sending chat messages.'}
+            <div className="dialog-body">
+              <p className="mb-4 text-[14px] text-ink-2">
+                {pending.type === 'ban'
+                  ? 'This immediately removes the player and prevents them from rejoining.'
+                  : pending.type === 'kick'
+                  ? 'This disconnects the player; they can rejoin immediately.'
+                  : 'This prevents the player from sending chat messages.'}
+              </p>
+
+              {(pending.type === 'kick' || pending.type === 'ban') && (
+                <div className="mb-4">
+                  <FieldHead htmlFor="action-reason" label="Reason" fieldId="REASON" required />
+                  <input
+                    id="action-reason"
+                    type="text"
+                    autoFocus
+                    value={reason}
+                    onChange={(e) => setReason(e.target.value)}
+                    maxLength={255}
+                    className="field"
+                    placeholder="e.g. Griefing spawn area"
+                  />
+                </div>
+              )}
+
+              {(pending.type === 'ban' || pending.type === 'mute') && (
+                <div>
+                  <FieldHead htmlFor="action-duration" label="Duration (optional)" fieldId="DURATION" />
+                  <input
+                    id="action-duration"
+                    type="text"
+                    value={duration}
+                    onChange={(e) => setDuration(e.target.value)}
+                    className="field mono"
+                    placeholder="e.g. 1d, 7d, 30m"
+                    aria-describedby="action-duration-help"
+                  />
+                  <FieldHelp id="action-duration-help">
+                    Leave blank for {pending.type === 'ban' ? 'permanent' : 'indefinite'}.
+                  </FieldHelp>
+                </div>
+              )}
             </div>
 
-            {(pending.type === 'kick' || pending.type === 'ban') && (
-              <div className="mb-3">
-                <label className="block text-[11px] text-[var(--mc-text-muted)] mb-1">
-                  Reason (required)
-                </label>
-                <input
-                  type="text"
-                  autoFocus
-                  value={reason}
-                  onChange={(e) => setReason(e.target.value)}
-                  maxLength={255}
-                  className="w-full text-[13px] px-3 py-2 rounded-[var(--radius)] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] outline-none focus:border-[var(--mc-cyan-400)]"
-                  placeholder="e.g. Griefing spawn area"
-                />
-              </div>
-            )}
-
-            {(pending.type === 'ban' || pending.type === 'mute') && (
-              <div className="mb-4">
-                <label className="block text-[11px] text-[var(--mc-text-muted)] mb-1">
-                  Duration (optional — blank = {pending.type === 'ban' ? 'permanent' : 'indefinite'})
-                </label>
-                <input
-                  type="text"
-                  value={duration}
-                  onChange={(e) => setDuration(e.target.value)}
-                  className="w-full text-[13px] px-3 py-2 rounded-[var(--radius)] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] outline-none focus:border-[var(--mc-cyan-400)] font-data"
-                  placeholder="e.g. 1d, 7d, 30m"
-                />
-              </div>
-            )}
-
-            <div className="flex gap-2 justify-end">
-              <button
-                onClick={closeConfirm}
-                disabled={submitting}
-                className="text-[13px] px-3 py-2 rounded-[var(--radius)] border border-[var(--mc-border-strong)] hover:bg-[var(--mc-bg-surface-raised)] disabled:opacity-50 transition-colors"
-              >
+            <div className="dialog-foot">
+              <button type="button" onClick={closeConfirm} disabled={submitting} className="btn btn-ghost">
                 Cancel
               </button>
               <button
+                type="button"
                 onClick={submitConfirm}
                 disabled={submitting || ((pending.type === 'kick' || pending.type === 'ban') && !reason.trim())}
-                className="btn-pop text-[13px] px-3 py-2 rounded-[var(--radius)] bg-[var(--mc-ember-500)] text-white hover:bg-[var(--mc-ember-600,var(--mc-ember-500))] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                aria-busy={submitting}
+                className="btn btn-danger"
               >
-                {submitting ? 'Working…' : `Confirm ${ACTION_LABEL[pending.type]}`}
+                {submitting ? <PendingLabel>Working</PendingLabel> : `Confirm ${ACTION_LABEL[pending.type]}`}
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* Homes viewer — read-only, the mod has no create/delete route to manage these */}
+      {/* Homes viewer: read-only, the mod has no create/delete route to manage these */}
       {homesFor && (
-        <div
-          className="fixed inset-0 bg-black/60 backdrop-blur-[2px] flex items-center justify-center z-20"
-          onClick={() => setHomesFor(null)}
-        >
-          <div
-            className="dash-card p-5 w-96 max-h-[70vh] overflow-y-auto"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="font-display text-[15px] font-semibold mb-3">
-              {homesFor.username}'s homes
+        <div className="scrim z-20 flex items-center justify-center p-4" onClick={() => setHomesFor(null)}>
+          <div className="dialog flex max-h-[70vh] w-96 max-w-full flex-col" onClick={(e) => e.stopPropagation()}>
+            <div className="dialog-head">
+              <h2 className="section-title">{homesFor.username}'s homes</h2>
+              {homes && <span className="readout text-ink-2">{homes.length} SET</span>}
             </div>
-            {homesError && <div className="text-[13px] text-[var(--mc-ember-500)]">{homesError}</div>}
-            {!homesError && homes === null && (
-              <div className="text-[13px] text-[var(--mc-text-muted)]">Loading…</div>
-            )}
-            {homes !== null && homes.length === 0 && (
-              <div className="text-[13px] text-[var(--mc-text-muted)]">No homes set.</div>
-            )}
-            {homes && homes.length > 0 && (
-              <div className="flex flex-col gap-2">
-                {homes.map((h) => (
-                  <div
-                    key={h.name}
-                    className="text-[13px] px-3 py-2 rounded-[var(--radius)] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border)] flex items-center gap-2.5"
-                  >
-                    <HomeIcon size={14} className="text-[var(--mc-cyan-400)] shrink-0" />
-                    <div>
-                      <div className="font-medium mb-0.5">{h.name}</div>
-                      <div className="font-data text-[12px] text-[var(--mc-text-muted)]">
-                        {h.dimension.replace('minecraft:', '')} · {Math.round(h.x)}, {Math.round(h.y)}, {Math.round(h.z)}
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-            <button
-              onClick={() => setHomesFor(null)}
-              className="mt-4 w-full text-[13px] px-3 py-2 rounded-[var(--radius)] border border-[var(--mc-border-strong)] hover:bg-[var(--mc-bg-surface-raised)] transition-colors"
-            >
-              Close
-            </button>
+            <div className="dialog-body overflow-y-auto">
+              {homesError && <Notice tone="err">{homesError}</Notice>}
+              {!homesError && homes === null && <Acquiring lines={1} />}
+              {homes !== null && homes.length === 0 && (
+                <EmptyState code="NO HOMES SET">No homes set.</EmptyState>
+              )}
+              {homes && homes.length > 0 && (
+                <Rows className="border-t border-rule">
+                  {homes.map((h) => (
+                    <Row key={h.name} columns="minmax(0,1fr)">
+                      <span className="callsign">{h.name}</span>
+                      <Coords
+                        x={Math.round(h.x)}
+                        y={Math.round(h.y)}
+                        z={Math.round(h.z)}
+                        world={h.dimension.replace('minecraft:', '')}
+                        className="text-[12px] text-ink-2"
+                      />
+                    </Row>
+                  ))}
+                </Rows>
+              )}
+            </div>
+            <div className="dialog-foot">
+              <button type="button" onClick={() => setHomesFor(null)} className="btn btn-secondary btn-block">
+                Close
+              </button>
+            </div>
           </div>
         </div>
       )}

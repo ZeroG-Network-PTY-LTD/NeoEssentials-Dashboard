@@ -20,19 +20,17 @@ export default function ConfirmPassword() {
     };
 
     return (
-        <GuestLayout>
-            <Head title="Confirm Password" />
+        <GuestLayout label="CONFIRM">
+            <Head title="Confirm password" />
 
-            <h1 className="font-display text-xl font-semibold text-[var(--mc-text-primary)]">
-                Confirm your password
-            </h1>
-            <div className="mb-4 mt-1 text-sm text-[var(--mc-text-secondary)]">
+            <h1 className="page-title page-title--sm">Confirm your password</h1>
+            <p className="mt-2 text-ink-2">
                 This is a secure area of the application. Please confirm your
                 password before continuing.
-            </div>
+            </p>
 
-            <form onSubmit={submit}>
-                <div className="mt-4">
+            <form onSubmit={submit} className="mt-6 border-t border-rule pt-6">
+                <div>
                     <InputLabel htmlFor="password" value="Password" />
 
                     <TextInput
@@ -40,18 +38,17 @@ export default function ConfirmPassword() {
                         type="password"
                         name="password"
                         value={data.password}
-                        className="mt-1 block w-full"
+                        className="mt-1.5 block w-full"
                         isFocused={true}
+                        aria-invalid={!!errors.password}
                         onChange={(e) => setData('password', e.target.value)}
                     />
 
                     <InputError message={errors.password} className="mt-2" />
                 </div>
 
-                <div className="mt-4 flex items-center justify-end">
-                    <PrimaryButton className="ms-4" disabled={processing}>
-                        Confirm
-                    </PrimaryButton>
+                <div className="mt-6 flex items-center justify-end">
+                    <PrimaryButton disabled={processing}>Confirm</PrimaryButton>
                 </div>
             </form>
         </GuestLayout>

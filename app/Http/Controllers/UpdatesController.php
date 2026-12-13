@@ -107,6 +107,6 @@ class UpdatesController extends Controller
         // for the toast.
         return $result['success']
             ? 'Update applied successfully.'
-            : 'Update failed — see the log below for details.';
+            : 'Update failed. See the log below for details.';
     }
 }

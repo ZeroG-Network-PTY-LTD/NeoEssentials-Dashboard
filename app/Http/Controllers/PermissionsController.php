@@ -24,7 +24,7 @@ class PermissionsController extends Controller
         return Inertia::render('Dashboard/Permissions', [
             'overview' => $this->safe(fn () => $this->mc->permissionOverview(), [
                 'success' => false, 'totalGroups' => 0, 'totalUsers' => 0,
-                'usingExternal' => true, 'systemType' => 'Unavailable — could not reach the Minecraft server API',
+                'usingExternal' => true, 'systemType' => 'Unavailable: could not reach the Minecraft server API',
             ]),
             'groups' => $this->safe(fn () => $this->mc->permissionGroups(), []),
             'users' => $this->safe(fn () => $this->mc->permissionUsers(), []),

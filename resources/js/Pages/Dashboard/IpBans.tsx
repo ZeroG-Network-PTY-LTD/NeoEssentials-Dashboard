@@ -1,10 +1,21 @@
 import { Head, router, useForm } from '@inertiajs/react';
 import DashboardLayout from '@/Layouts/DashboardLayout';
-import Card from '@/Components/Dashboard/Card';
-import PageHeading from '@/Components/Dashboard/PageHeading';
-import Badge from '@/Components/Dashboard/Badge';
+import {
+  ChartBand,
+  Panel,
+  Instrument,
+  Rows,
+  Row,
+  RowAside,
+  Phase,
+  Callsign,
+  EmptyState,
+  FieldHead,
+  TextArea,
+  SubmitButton,
+  Switchbank,
+} from '@/Components/Station';
 import type { IPBanEntry, MuteEntry } from '@/types/minecraft';
-import { Ban, VolumeX, Plus, X } from 'lucide-react';
 
 interface Props {
   bans: IPBanEntry[];
@@ -13,7 +24,7 @@ interface Props {
 }
 
 function formatDate(ms: number) {
-  return ms ? new Date(ms).toLocaleString() : '—';
+  return ms ? new Date(ms).toLocaleString() : '---';
 }
 
 export default function IpBans({ bans, showingAll, mutes }: Props) {
@@ -40,190 +51,182 @@ export default function IpBans({ bans, showingAll, mutes }: Props) {
   return (
     <DashboardLayout>
       <Head title="IP Bans" />
-      <PageHeading
-        title="IP Bans"
-        icon={Ban}
+      <ChartBand
+        title="IP bans"
+        kicker={`MODERATION · ${bans.length} BAN${bans.length === 1 ? '' : 'S'} · ${mutes.length} MUTE${mutes.length === 1 ? '' : 'S'}`}
         subtitle="Bans and mutes applied at the IP-address level, separate from per-player punishments."
-        action={
-          <div className="flex gap-1.5 rounded-[var(--radius)] border border-[var(--mc-border-strong)] p-0.5">
-            <button
-              onClick={() => router.get(route('dashboard.ip-bans.index'), { all: false })}
-              className={`text-[12px] px-2.5 py-1 rounded-[6px] transition-colors ${
-                !showingAll ? 'bg-[var(--mc-cyan-500)] text-[#0a1620]' : 'text-[var(--mc-text-secondary)] hover:bg-[var(--mc-bg-surface-raised)]'
-              }`}
-            >
-              Active
-            </button>
-            <button
-              onClick={() => router.get(route('dashboard.ip-bans.index'), { all: true })}
-              className={`text-[12px] px-2.5 py-1 rounded-[6px] transition-colors ${
-                showingAll ? 'bg-[var(--mc-cyan-500)] text-[#0a1620]' : 'text-[var(--mc-text-secondary)] hover:bg-[var(--mc-bg-surface-raised)]'
-              }`}
-            >
-              All
-            </button>
-          </div>
+        aside={
+          <Switchbank
+            label="Show IP bans"
+            size="sm"
+            value={showingAll ? 'all' : 'active'}
+            onChange={(v) => router.get(route('dashboard.ip-bans.index'), { all: v === 'all' })}
+            options={[
+              { value: 'active', label: 'Active' },
+              { value: 'all', label: 'All' },
+            ]}
+          />
         }
       />
 
-      <div className="grid grid-cols-[1fr_320px] gap-5 mb-5">
-        <Card title={`${bans.length} IP ban${bans.length === 1 ? '' : 's'}`} icon={Ban}>
-          {bans.length === 0 && (
-            <div className="px-4 py-8 text-center text-[13px] text-[var(--mc-text-muted)]">
-              {showingAll ? 'No IP bans on file.' : 'No active IP bans.'}
-            </div>
-          )}
-          {bans.map((b) => (
-            <div
-              key={b.id}
-              className="flex items-start gap-3 px-4 py-3 border-b border-[var(--mc-border)] last:border-0 text-[13px] transition-colors hover:bg-[var(--mc-bg-surface-raised)]"
-            >
-              <Badge variant={b.active ? 'ember' : 'neutral'}>{b.active ? 'active' : 'lifted'}</Badge>
-              <div className="flex-1 min-w-0">
-                <div className="font-data font-medium">{b.ipAddress}</div>
-                <div className="mt-0.5 text-[12.5px] text-[var(--mc-text-secondary)] break-words">{b.reason}</div>
-                <div className="mt-1 text-[11px] text-[var(--mc-text-muted)]">
-                  Banned by {b.bannedBy} · {formatDate(b.banTime)}
-                  {b.permanent ? ' · Permanent' : ` · Until ${formatDate(b.expireTime)}`}
-                  {!b.active && b.unbannedBy && (
-                    <>
-                      {' '}
-                      · Unbanned by {b.unbannedBy} · {formatDate(b.unbannedAt ?? 0)}
-                    </>
+      <div className="section grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <Panel title="IP bans" meta={`${bans.length} IP BAN${bans.length === 1 ? '' : 'S'}`} bodyClassName="">
+          {bans.length === 0 ? (
+            <EmptyState className="pt-4">{showingAll ? 'No IP bans on file.' : 'No active IP bans.'}</EmptyState>
+          ) : (
+            <Rows>
+              {bans.map((b) => (
+                <Row key={b.id} status={b.active ? 'banned' : 'lifted'} columns="auto minmax(0,1fr) auto" className="items-start">
+                  <Phase compact status={b.active ? 'banned' : 'lifted'} label={b.active ? 'Active' : 'Lifted'} />
+                  <div className="min-w-0">
+                    <Callsign className="mono">{b.ipAddress}</Callsign>
+                    <p className="mt-0.5 break-words text-sm text-ink-2">{b.reason}</p>
+                    <p className="readout mt-1 text-ink-2">
+                      Banned by {b.bannedBy} · {formatDate(b.banTime)}
+                      {b.permanent ? ' · Permanent' : ` · Until ${formatDate(b.expireTime)}`}
+                      {!b.active && b.unbannedBy && (
+                        <>
+                          {' '}
+                          · Unbanned by {b.unbannedBy} · {formatDate(b.unbannedAt ?? 0)}
+                        </>
+                      )}
+                    </p>
+                  </div>
+                  {b.active ? (
+                    <RowAside>
+                      <button onClick={() => unban(b.ipAddress)} className="btn btn-secondary btn-sm">
+                        Unban
+                      </button>
+                    </RowAside>
+                  ) : (
+                    <span />
                   )}
-                </div>
-              </div>
-              {b.active && (
-                <button
-                  onClick={() => unban(b.ipAddress)}
-                  className="flex items-center gap-1.5 text-[12px] px-2.5 py-1 rounded-[var(--radius)] border border-[var(--mc-border-strong)] hover:bg-[var(--mc-bg-surface-raised)] transition-colors shrink-0"
-                >
-                  <X size={12} strokeWidth={2} />
-                  Unban
-                </button>
-              )}
-            </div>
-          ))}
-        </Card>
+                </Row>
+              ))}
+            </Rows>
+          )}
+        </Panel>
 
-        <Card title="Ban an IP" icon={Plus} accent="purple" padded className="h-fit">
-          <form onSubmit={submitBan} className="flex flex-col gap-3">
-            <label className="flex flex-col gap-1 text-[12px] text-[var(--mc-text-secondary)]">
-              IP address
+        <Instrument label="BAN IP" className="h-fit">
+          <form onSubmit={submitBan} className="flex flex-col gap-4">
+            <h2 className="section-title">Ban an IP</h2>
+            <div>
+              <FieldHead htmlFor="ban-ip" label="IP address" fieldId="ip" />
               <input
+                id="ban-ip"
                 value={banForm.data.ip}
                 onChange={(e) => banForm.setData('ip', e.target.value)}
                 placeholder="203.0.113.42"
-                className="font-data text-[13px] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] rounded-[8px] px-2.5 py-1.5 text-[var(--mc-text-primary)] outline-none transition-colors focus:border-[var(--mc-cyan-400)]"
+                aria-invalid={!!banForm.errors.ip}
+                className="field field--sm mono"
               />
-              {banForm.errors.ip && <span className="text-[var(--mc-ember-500)]">{banForm.errors.ip}</span>}
-            </label>
-            <label className="flex flex-col gap-1 text-[12px] text-[var(--mc-text-secondary)]">
-              Reason
-              <textarea
+              {banForm.errors.ip && <p className="field-error">{banForm.errors.ip}</p>}
+            </div>
+            <div>
+              <FieldHead htmlFor="ban-reason" label="Reason" fieldId="reason" />
+              <TextArea
+                id="ban-reason"
                 value={banForm.data.reason}
                 onChange={(e) => banForm.setData('reason', e.target.value)}
                 rows={2}
                 placeholder="Why is this IP being banned?"
-                className="text-[13px] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] rounded-[8px] px-2.5 py-1.5 text-[var(--mc-text-primary)] outline-none transition-colors focus:border-[var(--mc-cyan-400)] resize-none"
+                aria-invalid={!!banForm.errors.reason}
+                className="resize-none"
               />
-              {banForm.errors.reason && <span className="text-[var(--mc-ember-500)]">{banForm.errors.reason}</span>}
-            </label>
-            <label className="flex flex-col gap-1 text-[12px] text-[var(--mc-text-secondary)]">
-              Duration (seconds, blank = permanent)
+              {banForm.errors.reason && <p className="field-error">{banForm.errors.reason}</p>}
+            </div>
+            <div>
+              <FieldHead htmlFor="ban-duration" label="Duration (seconds, blank = permanent)" fieldId="duration" />
               <input
+                id="ban-duration"
                 value={banForm.data.duration}
                 onChange={(e) => banForm.setData('duration', e.target.value)}
                 placeholder="e.g. 86400 for 1 day"
-                className="font-data text-[13px] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] rounded-[8px] px-2.5 py-1.5 text-[var(--mc-text-primary)] outline-none transition-colors focus:border-[var(--mc-cyan-400)]"
+                className="field field--sm mono"
               />
-            </label>
-            <button
-              type="submit"
-              disabled={banForm.processing}
-              className="btn-pop mt-1 flex items-center justify-center gap-1.5 text-[13px] px-3 py-2 rounded-[var(--radius)] bg-[var(--mc-ember-500)] text-white font-medium transition-colors hover:opacity-90 disabled:opacity-50"
-            >
-              <Ban size={13} strokeWidth={2} />
+            </div>
+            <SubmitButton pending={banForm.processing} pendingLabel="Banning" className="btn btn-danger btn-block">
               Ban IP
-            </button>
+            </SubmitButton>
           </form>
-        </Card>
+        </Instrument>
       </div>
 
-      <div className="grid grid-cols-[1fr_320px] gap-5">
-        <Card title={`${mutes.length} IP mute${mutes.length === 1 ? '' : 's'}`} icon={VolumeX}>
-          {mutes.length === 0 && (
-            <div className="px-4 py-8 text-center text-[13px] text-[var(--mc-text-muted)]">No active IP mutes.</div>
+      <div className="section grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <Panel title="IP mutes" meta={`${mutes.length} IP MUTE${mutes.length === 1 ? '' : 'S'}`} bodyClassName="">
+          {mutes.length === 0 ? (
+            <EmptyState className="pt-4">No active IP mutes.</EmptyState>
+          ) : (
+            <Rows>
+              {mutes.map((m) => (
+                <Row key={m.id} status={m.active ? 'muted' : 'lifted'} columns="auto minmax(0,1fr) auto" className="items-start">
+                  <Phase compact status={m.active ? 'muted' : 'lifted'} label={m.active ? 'Active' : 'Lifted'} />
+                  <div className="min-w-0">
+                    <Callsign className="mono">{m.target}</Callsign>
+                    <p className="mt-0.5 break-words text-sm text-ink-2">{m.reason ?? 'No reason given'}</p>
+                    <p className="readout mt-1 text-ink-2">
+                      Muted by {m.mutedBy} · {formatDate(m.muteTime)}
+                      {m.permanent ? ' · Permanent' : ` · Until ${formatDate(m.expireTime)}`}
+                    </p>
+                  </div>
+                  {m.active ? (
+                    <RowAside>
+                      <button onClick={() => unmute(m.target)} className="btn btn-secondary btn-sm">
+                        Unmute
+                      </button>
+                    </RowAside>
+                  ) : (
+                    <span />
+                  )}
+                </Row>
+              ))}
+            </Rows>
           )}
-          {mutes.map((m) => (
-            <div
-              key={m.id}
-              className="flex items-start gap-3 px-4 py-3 border-b border-[var(--mc-border)] last:border-0 text-[13px] transition-colors hover:bg-[var(--mc-bg-surface-raised)]"
-            >
-              <Badge variant={m.active ? 'ember' : 'neutral'}>{m.active ? 'active' : 'lifted'}</Badge>
-              <div className="flex-1 min-w-0">
-                <div className="font-data font-medium">{m.target}</div>
-                <div className="mt-0.5 text-[12.5px] text-[var(--mc-text-secondary)] break-words">{m.reason ?? 'No reason given'}</div>
-                <div className="mt-1 text-[11px] text-[var(--mc-text-muted)]">
-                  Muted by {m.mutedBy} · {formatDate(m.muteTime)}
-                  {m.permanent ? ' · Permanent' : ` · Until ${formatDate(m.expireTime)}`}
-                </div>
-              </div>
-              {m.active && (
-                <button
-                  onClick={() => unmute(m.target)}
-                  className="flex items-center gap-1.5 text-[12px] px-2.5 py-1 rounded-[var(--radius)] border border-[var(--mc-border-strong)] hover:bg-[var(--mc-bg-surface-raised)] transition-colors shrink-0"
-                >
-                  <X size={12} strokeWidth={2} />
-                  Unmute
-                </button>
-              )}
-            </div>
-          ))}
-        </Card>
+        </Panel>
 
-        <Card title="Mute an IP" icon={Plus} accent="purple" padded className="h-fit">
-          <form onSubmit={submitMute} className="flex flex-col gap-3">
-            <label className="flex flex-col gap-1 text-[12px] text-[var(--mc-text-secondary)]">
-              IP address
+        <Instrument label="MUTE IP" className="h-fit">
+          <form onSubmit={submitMute} className="flex flex-col gap-4">
+            <h2 className="section-title">Mute an IP</h2>
+            <div>
+              <FieldHead htmlFor="mute-ip" label="IP address" fieldId="ip" />
               <input
+                id="mute-ip"
                 value={muteForm.data.ip}
                 onChange={(e) => muteForm.setData('ip', e.target.value)}
                 placeholder="203.0.113.42"
-                className="font-data text-[13px] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] rounded-[8px] px-2.5 py-1.5 text-[var(--mc-text-primary)] outline-none transition-colors focus:border-[var(--mc-cyan-400)]"
+                aria-invalid={!!muteForm.errors.ip}
+                className="field field--sm mono"
               />
-              {muteForm.errors.ip && <span className="text-[var(--mc-ember-500)]">{muteForm.errors.ip}</span>}
-            </label>
-            <label className="flex flex-col gap-1 text-[12px] text-[var(--mc-text-secondary)]">
-              Reason
-              <textarea
+              {muteForm.errors.ip && <p className="field-error">{muteForm.errors.ip}</p>}
+            </div>
+            <div>
+              <FieldHead htmlFor="mute-reason" label="Reason" fieldId="reason" />
+              <TextArea
+                id="mute-reason"
                 value={muteForm.data.reason}
                 onChange={(e) => muteForm.setData('reason', e.target.value)}
                 rows={2}
                 placeholder="Why is this IP being muted?"
-                className="text-[13px] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] rounded-[8px] px-2.5 py-1.5 text-[var(--mc-text-primary)] outline-none transition-colors focus:border-[var(--mc-cyan-400)] resize-none"
+                aria-invalid={!!muteForm.errors.reason}
+                className="resize-none"
               />
-              {muteForm.errors.reason && <span className="text-[var(--mc-ember-500)]">{muteForm.errors.reason}</span>}
-            </label>
-            <label className="flex flex-col gap-1 text-[12px] text-[var(--mc-text-secondary)]">
-              Duration (seconds, blank = permanent)
+              {muteForm.errors.reason && <p className="field-error">{muteForm.errors.reason}</p>}
+            </div>
+            <div>
+              <FieldHead htmlFor="mute-duration" label="Duration (seconds, blank = permanent)" fieldId="duration" />
               <input
+                id="mute-duration"
                 value={muteForm.data.duration}
                 onChange={(e) => muteForm.setData('duration', e.target.value)}
                 placeholder="e.g. 3600 for 1 hour"
-                className="font-data text-[13px] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] rounded-[8px] px-2.5 py-1.5 text-[var(--mc-text-primary)] outline-none transition-colors focus:border-[var(--mc-cyan-400)]"
+                className="field field--sm mono"
               />
-            </label>
-            <button
-              type="submit"
-              disabled={muteForm.processing}
-              className="btn-pop mt-1 flex items-center justify-center gap-1.5 text-[13px] px-3 py-2 rounded-[var(--radius)] bg-[var(--mc-cyan-500)] text-[#0a1620] font-medium transition-colors hover:bg-[var(--mc-cyan-400)] disabled:opacity-50"
-            >
-              <VolumeX size={13} strokeWidth={2} />
+            </div>
+            <SubmitButton pending={muteForm.processing} pendingLabel="Muting" className="btn btn-primary btn-block">
               Mute IP
-            </button>
+            </SubmitButton>
           </form>
-        </Card>
+        </Instrument>
       </div>
     </DashboardLayout>
   );

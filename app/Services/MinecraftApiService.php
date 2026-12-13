@@ -1382,7 +1382,7 @@ class MinecraftApiService
         }
 
         if ($response->status() === 401) {
-            throw new MinecraftApiUnreachableException('Minecraft API rejected our paired API key — it may have been revoked on the server. Re-pair from Configuration → Minecraft Server Connection.');
+            throw new MinecraftApiUnreachableException('Minecraft API rejected our paired API key. It may have been revoked on the server. Re-pair from Configuration → Minecraft Server Connection.');
         }
 
         if ($response->failed()) {
@@ -1416,7 +1416,7 @@ class MinecraftApiService
         }
 
         if ($response->status() === 401) {
-            throw new MinecraftApiUnreachableException('Minecraft API rejected our paired API key — it may have been revoked on the server. Re-pair from Configuration → Minecraft Server Connection.');
+            throw new MinecraftApiUnreachableException('Minecraft API rejected our paired API key. It may have been revoked on the server. Re-pair from Configuration → Minecraft Server Connection.');
         }
 
         if ($response->failed()) {
@@ -1436,7 +1436,7 @@ class MinecraftApiService
     private function serviceToken(): string
     {
         if (empty($this->serviceApiKey)) {
-            throw new RuntimeException('Not paired with a Minecraft server yet — visit Configuration → Minecraft Server Connection to pair.');
+            throw new RuntimeException('Not paired with a Minecraft server yet: visit Configuration → Minecraft Server Connection to pair.');
         }
 
         return $this->serviceApiKey;

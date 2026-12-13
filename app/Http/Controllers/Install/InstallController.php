@@ -224,6 +224,6 @@ class InstallController extends Controller
         $request->session()->put('install_bootstrap_admin', true);
 
         return redirect()->route('register')
-            ->with('success', 'Setup complete — create your account below. Since this is a fresh install, the first account becomes admin automatically.');
+            ->with('success', 'Setup complete. Create your account below. Since this is a fresh install, the first account becomes admin automatically.');
     }
 }

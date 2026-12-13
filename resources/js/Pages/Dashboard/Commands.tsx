@@ -1,8 +1,6 @@
 import { Head, useForm } from '@inertiajs/react';
 import DashboardLayout from '@/Layouts/DashboardLayout';
-import Card from '@/Components/Dashboard/Card';
-import PageHeading from '@/Components/Dashboard/PageHeading';
-import { Terminal, Play, Zap } from 'lucide-react';
+import { ChartBand, Instrument, Notice, SubmitButton } from '@/Components/Station';
 
 const QUICK_COMMANDS = [
   'time set day',
@@ -22,45 +20,51 @@ export default function Commands() {
   return (
     <DashboardLayout>
       <Head title="Commands" />
-      <PageHeading title="Commands" icon={Terminal} subtitle="Run a command directly on the server console." />
+      <ChartBand title="Commands" kicker="CONSOLE · RCON" subtitle="Run a command directly on the server console." />
 
-      <Card title="Console" icon={Terminal} padded>
+      <Instrument label="CONSOLE" chart>
+        <h2 className="section-title mb-4">Console</h2>
         <form onSubmit={submit}>
+          <label htmlFor="console-command" className="sr-only">
+            Command
+          </label>
           <div className="flex gap-2">
-            <span className="font-data text-[13px] text-[var(--mc-text-muted)] py-2">/</span>
+            <span className="mono flex min-h-[44px] items-center text-ink-2" aria-hidden="true">
+              /
+            </span>
             <input
+              id="console-command"
               value={data.command}
               onChange={(e) => setData('command', e.target.value)}
               placeholder="broadcast Hello everyone!"
-              className="flex-1 font-data text-[13px] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] rounded-[8px] px-3 py-2 text-[var(--mc-text-primary)] outline-none transition-colors focus:border-[var(--mc-cyan-400)]"
+              className="field mono min-w-0 flex-1"
             />
-            <button
-              type="submit"
-              disabled={processing}
-              className="btn-pop flex items-center gap-1.5 text-[13px] px-4 py-2 rounded-[var(--radius)] bg-[var(--mc-cyan-500)] text-[#0a1620] font-medium transition-colors hover:bg-[var(--mc-cyan-400)] disabled:opacity-50"
-            >
-              <Play size={13} strokeWidth={2} />
-              Run
-            </button>
+            <SubmitButton pending={processing} pendingLabel="Running">
+              Run <span className="btn-glyph" aria-hidden="true">→</span>
+            </SubmitButton>
           </div>
           {recentlySuccessful && (
-            <div className="mt-2 text-[12px] text-[var(--mc-moss-500)]">Command sent.</div>
+            <Notice tone="ok" code="OK · SENT" className="mt-3">
+              Command sent.
+            </Notice>
           )}
-          <div className="flex flex-wrap gap-2 mt-3">
-            {QUICK_COMMANDS.map((cmd) => (
-              <button
-                key={cmd}
-                type="button"
-                onClick={() => setData('command', cmd)}
-                className="flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-[6px] border border-[var(--mc-border-strong)] font-data transition-colors hover:bg-[var(--mc-bg-surface-raised)]"
-              >
-                <Zap size={11} strokeWidth={2} className="text-[var(--mc-purple-400)]" />
-                /{cmd}
-              </button>
-            ))}
+          <div className="mt-4">
+            <p className="readout mb-2 text-ink-2">QUICK</p>
+            <div className="flex flex-wrap gap-2">
+              {QUICK_COMMANDS.map((cmd) => (
+                <button
+                  key={cmd}
+                  type="button"
+                  onClick={() => setData('command', cmd)}
+                  className="btn btn-secondary btn-sm mono"
+                >
+                  /{cmd}
+                </button>
+              ))}
+            </div>
           </div>
         </form>
-      </Card>
+      </Instrument>
     </DashboardLayout>
   );
 }

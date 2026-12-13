@@ -1,9 +1,24 @@
 import { useState } from 'react';
 import { Head, useForm, router, usePage } from '@inertiajs/react';
 import DashboardLayout from '@/Layouts/DashboardLayout';
-import Card from '@/Components/Dashboard/Card';
-import PageHeading from '@/Components/Dashboard/PageHeading';
-import Badge from '@/Components/Dashboard/Badge';
+import {
+  ChartBand,
+  Panel,
+  Instrument,
+  Well,
+  Rows,
+  Row,
+  RowAside,
+  Callsign,
+  Slug,
+  Presence,
+  PlayerHead,
+  Notice,
+  EmptyState,
+  FieldHead,
+  Select,
+  SubmitButton,
+} from '@/Components/Station';
 import type {
   PermissionGroup,
   PermissionOverview,
@@ -12,7 +27,6 @@ import type {
   PermissionNodeCategory,
 } from '@/types/minecraft';
 import type { PageProps } from '@/types';
-import { ShieldCheck, Users, UserCog, Link2, Plus, RefreshCw, Search, Key, ChevronDown } from 'lucide-react';
 
 interface Props {
   overview: PermissionOverview;
@@ -24,29 +38,33 @@ interface Props {
   lookupResult: PermissionUserLookupResult | null;
 }
 
-/** Datalist-backed free-text input — lets you type any node, but suggests known ones as you type. */
+/** Datalist-backed free-text input: lets you type any node, but suggests known ones as you type. */
 function NodeInput({
   value,
   onChange,
   placeholder,
+  id,
 }: {
   value: string;
   onChange: (v: string) => void;
   placeholder: string;
+  id?: string;
 }) {
   return (
     <input
+      id={id}
       list="permission-node-catalog"
       value={value}
       onChange={(e) => onChange(e.target.value)}
       placeholder={placeholder}
-      className="flex-1 font-data text-[12.5px] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] rounded-[8px] px-2.5 py-1.5 text-[var(--mc-text-primary)] outline-none transition-colors focus:border-[var(--mc-cyan-400)]"
+      aria-label={id ? undefined : 'Permission node'}
+      className="field field--sm mono min-w-0 flex-1"
     />
   );
 }
 
 /**
- * Renders a flat node list clustered under the nodeCatalog's category headings — anything not
+ * Renders a flat node list clustered under the nodeCatalog's category headings: anything not
  * found in the catalog (a node from an addon plugin, a typo, ...) still shows under "Other"
  * rather than being silently dropped. Much easier to scan than one long wrapped line of raw
  * strings once a group/user has more than a handful of nodes.
@@ -61,7 +79,7 @@ function PermissionPills({
   onRemove?: (node: string) => void;
 }) {
   if (permissions.length === 0) {
-    return <p className="text-[12px] text-[var(--mc-text-muted)] italic">No individual permissions set.</p>;
+    return <p className="text-sm text-ink-2">No individual permissions set.</p>;
   }
 
   const nodeInfo = new Map<string, { description: string; category: string }>();
@@ -79,40 +97,52 @@ function PermissionPills({
   });
 
   return (
-    <div className="flex flex-col gap-2.5">
+    <div className="flex flex-col gap-3">
       {Array.from(grouped.entries()).map(([category, nodes]) => (
         <div key={category}>
-          <div className="text-[10.5px] font-semibold uppercase tracking-wide text-[var(--mc-text-muted)] mb-1.5">
+          <div className="run-label mb-2 text-[13px] font-semibold text-ink-2">
             {category}
+            <span className="readout font-normal">{nodes.length}</span>
           </div>
-          <div className="flex flex-wrap gap-1.5">
+          <ul className="flex flex-wrap gap-1.5">
             {nodes.map((p) => (
-              <span
+              <li
                 key={p}
                 title={nodeInfo.get(p)?.description}
-                className="font-data text-[12px] pl-2.5 pr-1.5 py-1 rounded-full bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border)] flex items-center gap-1.5"
+                className="mono inline-flex items-center gap-1 rounded-[2px] border border-rule-strong bg-bg-deep py-0.5 pl-2 pr-0.5 text-[12px]"
               >
                 {p}
-                {onRemove && (
+                {onRemove ? (
                   <button
+                    type="button"
                     onClick={() => onRemove(p)}
-                    className="flex h-4 w-4 items-center justify-center rounded-full text-[var(--mc-ember-500)] transition-colors hover:bg-[var(--mc-ember-50)] hover:text-[var(--mc-ember-400)]"
+                    aria-label={`Remove ${p}`}
+                    className="relative flex h-5 w-5 items-center justify-center text-ink-2 transition-colors after:absolute after:-inset-3 hover:bg-panel-2 hover:text-danger"
                   >
                     &times;
                   </button>
+                ) : (
+                  <span className="pr-1.5" />
                 )}
-              </span>
+              </li>
             ))}
-          </div>
+          </ul>
         </div>
       ))}
     </div>
   );
 }
 
-function Chevron({ open }: { open: boolean }) {
-  return <ChevronDown size={15} className={`shrink-0 text-[var(--mc-text-muted)] transition-transform ${open ? 'rotate-180' : ''}`} />;
+function Disclosure({ open }: { open: boolean }) {
+  return (
+    <span className="mono w-4 shrink-0 text-ink-2" aria-hidden="true">
+      {open ? '↓' : '→'}
+    </span>
+  );
 }
+
+const DISCLOSURE_BUTTON =
+  'flex min-h-[56px] w-full flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-left transition-colors hover:bg-panel-2 hover:shadow-[inset_3px_0_0_var(--accent)] focus-visible:outline-offset-[-2px]';
 
 export default function Permissions({ overview, groups, users, aliases, nodeCatalog, lookupQuery, lookupResult }: Props) {
   const { props } = usePage<PageProps>();
@@ -217,6 +247,18 @@ export default function Permissions({ overview, groups, users, aliases, nodeCata
     <DashboardLayout>
       <Head title="Permissions" />
 
+      <ChartBand
+        title="Permissions"
+        kicker={`${overview.systemType} · ${overview.totalGroups} GROUPS · ${overview.totalUsers} ONLINE USERS`.toUpperCase()}
+        aside={
+          isAdmin && !overview.usingExternal && (
+            <button onClick={reload} className="btn btn-secondary btn-sm">
+              Reload
+            </button>
+          )
+        }
+      />
+
       <datalist id="permission-node-catalog">
         {nodeCatalog.flatMap((cat) =>
           cat.permissions.map((p) => (
@@ -227,441 +269,427 @@ export default function Permissions({ overview, groups, users, aliases, nodeCata
         )}
       </datalist>
 
-      <PageHeading
-        title="Permissions"
-        icon={ShieldCheck}
-        subtitle={`${overview.systemType} · ${overview.totalGroups} groups · ${overview.totalUsers} online users${overview.usingExternal ? ' · management disabled while an external permission plugin is active' : ''}`}
-        action={
-          isAdmin && !overview.usingExternal && (
-            <button
-              onClick={reload}
-              className="flex items-center gap-1.5 text-[12px] px-2.5 py-1.5 rounded-[var(--radius)] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] transition-colors hover:bg-[var(--mc-bg-surface)]"
-            >
-              <RefreshCw size={12} strokeWidth={2} />
-              Reload
-            </button>
-          )
-        }
-      />
+      {overview.usingExternal && (
+        <Notice tone="hold" code="EXTERNAL">
+          Management disabled while an external permission plugin is active.
+        </Notice>
+      )}
 
       {!overview.usingExternal && (
-        <div className="flex flex-col gap-5">
-          <div className="grid grid-cols-[1fr_320px] gap-5">
-            <Card title="Groups" icon={Users} accent="cyan">
-              {groups.map((g) => {
-                const open = !!expandedGroups[g.name];
-                return (
-                  <div key={g.name} className="border-b border-[var(--mc-border)] last:border-0">
-                    <button
-                      type="button"
-                      onClick={() => toggleGroupExpanded(g.name)}
-                      className="w-full flex items-center gap-2.5 px-4 py-3 text-left text-[13px] transition-colors hover:bg-[var(--mc-bg-surface-raised)]"
-                    >
-                      <Chevron open={open} />
-                      <span className="font-medium">{g.name}</span>
-                      {g.isDefault && <Badge variant="cyan">default</Badge>}
-                      {(g.prefix || g.suffix) && (
-                        <span className="font-data text-[12px] text-[var(--mc-text-muted)]">
-                          {g.prefix}{g.suffix}
-                        </span>
-                      )}
-                      <span className="ml-auto flex items-center gap-3 text-[12px] text-[var(--mc-text-muted)]">
-                        <span>{g.permissionCount} permission{g.permissionCount === 1 ? '' : 's'}</span>
-                        {isAdmin && <span>priority {g.priority}</span>}
-                      </span>
-                    </button>
-
-                    {open && (
-                      <div className="px-4 pb-4">
-                        <div className="flex items-center gap-2 mb-3">
-                          {renaming[g.name] !== undefined ? (
-                            <>
-                              <input
-                                value={renaming[g.name]}
-                                onChange={(e) => setRenaming((s) => ({ ...s, [g.name]: e.target.value }))}
-                                className="font-data text-[13px] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] rounded-[6px] px-1.5 py-0.5 outline-none transition-colors focus:border-[var(--mc-cyan-400)]"
-                                autoFocus
-                              />
-                              <button onClick={() => submitRename(g.name)} className="btn-pop text-[11px] px-2 py-0.5 rounded bg-[var(--mc-cyan-500)] text-[#0a1620] font-medium transition-colors hover:bg-[var(--mc-cyan-400)]">
-                                Save
-                              </button>
-                              <button onClick={() => cancelRename(g.name)} className="text-[11px] px-2 py-0.5 rounded bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] transition-colors hover:bg-[var(--mc-bg-surface)]">
-                                Cancel
-                              </button>
-                            </>
-                          ) : (
-                            isAdmin && (
-                              <button onClick={() => startRename(g.name)} className="text-[11px] text-[var(--mc-text-muted)] underline transition-colors hover:text-[var(--mc-cyan-400)]">
-                                rename group
-                              </button>
-                            )
+        <div>
+          <div className="section grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
+            <Panel title="Groups" meta={`${groups.length} GROUP${groups.length === 1 ? '' : 'S'}`} bodyClassName="">
+              {groups.length === 0 ? (
+                <EmptyState code="NO GROUPS" className="pt-4">No groups configured.</EmptyState>
+              ) : (
+                <ul className="rows">
+                  {groups.map((g) => {
+                    const open = !!expandedGroups[g.name];
+                    return (
+                      <li key={g.name} className="border-b border-rule">
+                        <button
+                          type="button"
+                          onClick={() => toggleGroupExpanded(g.name)}
+                          aria-expanded={open}
+                          className={DISCLOSURE_BUTTON}
+                        >
+                          <Disclosure open={open} />
+                          <Callsign>{g.name}</Callsign>
+                          {g.isDefault && <Slug>Default</Slug>}
+                          {(g.prefix || g.suffix) && (
+                            <span className="mono text-[12px] text-ink-2">
+                              {g.prefix}{g.suffix}
+                            </span>
                           )}
-                          {isAdmin && (
-                            <button
-                              onClick={() => deleteGroup(g.name)}
-                              className="ml-auto text-[12px] px-2.5 py-1 rounded-[var(--radius)] bg-[var(--mc-ember-500)] text-white transition-colors hover:bg-[var(--mc-ember-600,var(--mc-ember-500))]"
-                            >
-                              Delete group
-                            </button>
-                          )}
-                        </div>
+                          <span className="readout ml-auto flex items-center gap-3 text-ink-2">
+                            <span>{g.permissionCount} NODE{g.permissionCount === 1 ? '' : 'S'}</span>
+                            {isAdmin && <span>PRI {g.priority}</span>}
+                          </span>
+                        </button>
 
-                        {isAdmin && (
-                          <div className="flex flex-wrap items-center gap-4 mb-3 p-3 rounded-[8px] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border)] text-[12px] text-[var(--mc-text-secondary)]">
-                            <label className="flex items-center gap-1.5">
-                              Prefix
-                              <input
-                                defaultValue={g.prefix}
-                                onBlur={(e) => {
-                                  if (e.target.value !== g.prefix) setGroupField(g.name, 'prefix', e.target.value);
-                                }}
-                                className="w-20 font-data text-[12px] bg-[var(--mc-bg-surface)] border border-[var(--mc-border-strong)] rounded-[6px] px-1.5 py-0.5 outline-none transition-colors focus:border-[var(--mc-cyan-400)]"
-                              />
-                            </label>
-                            <label className="flex items-center gap-1.5">
-                              Suffix
-                              <input
-                                defaultValue={g.suffix}
-                                onBlur={(e) => {
-                                  if (e.target.value !== g.suffix) setGroupField(g.name, 'suffix', e.target.value);
-                                }}
-                                className="w-20 font-data text-[12px] bg-[var(--mc-bg-surface)] border border-[var(--mc-border-strong)] rounded-[6px] px-1.5 py-0.5 outline-none transition-colors focus:border-[var(--mc-cyan-400)]"
-                              />
-                            </label>
-                            <label className="flex items-center gap-1.5">
-                              Priority
-                              <input
-                                type="number"
-                                defaultValue={g.priority}
-                                onBlur={(e) => {
-                                  const v = parseInt(e.target.value, 10);
-                                  if (!Number.isNaN(v) && v !== g.priority) setGroupField(g.name, 'priority', v);
-                                }}
-                                className="w-16 font-data text-[12px] bg-[var(--mc-bg-surface)] border border-[var(--mc-border-strong)] rounded-[6px] px-1.5 py-0.5 outline-none transition-colors focus:border-[var(--mc-cyan-400)]"
-                              />
-                            </label>
-                            <label className="flex items-center gap-1.5">
-                              <input
-                                type="checkbox"
-                                defaultChecked={g.isDefault}
-                                onChange={(e) => {
-                                  if (e.target.checked) setGroupField(g.name, 'isDefault', true);
-                                  else e.target.checked = true; // "default" can only move to another group, not be unset directly
-                                }}
-                                className="accent-[var(--mc-cyan-500)]"
-                              />
-                              Default group
-                            </label>
-                            <button
-                              onClick={() => setEditingInherits((s) => ({ ...s, [g.name]: !s[g.name] }))}
-                              className="underline transition-colors hover:text-[var(--mc-cyan-400)]"
-                            >
-                              inherits ({g.inherits.length})
-                            </button>
-                          </div>
-                        )}
+                        {open && (
+                          <div className="flex flex-col gap-4 px-4 pb-5 pl-11">
+                            <div className="flex flex-wrap items-center gap-2">
+                              {renaming[g.name] !== undefined ? (
+                                <>
+                                  <input
+                                    value={renaming[g.name]}
+                                    onChange={(e) => setRenaming((s) => ({ ...s, [g.name]: e.target.value }))}
+                                    aria-label={`New name for ${g.name}`}
+                                    className="field field--sm mono w-48"
+                                    autoFocus
+                                  />
+                                  <button onClick={() => submitRename(g.name)} className="btn btn-primary btn-sm">
+                                    Save
+                                  </button>
+                                  <button onClick={() => cancelRename(g.name)} className="btn btn-secondary btn-sm">
+                                    Cancel
+                                  </button>
+                                </>
+                              ) : (
+                                isAdmin && (
+                                  <button onClick={() => startRename(g.name)} className="btn btn-ghost btn-sm">
+                                    Rename group
+                                  </button>
+                                )
+                              )}
+                              {isAdmin && (
+                                <button onClick={() => deleteGroup(g.name)} className="btn btn-danger btn-sm ml-auto">
+                                  Delete group
+                                </button>
+                              )}
+                            </div>
 
-                        {editingInherits[g.name] && (
-                          <div className="flex flex-wrap gap-2 mb-3 p-3 rounded-[8px] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border)]">
-                            {groups.filter((other) => other.name !== g.name).map((other) => (
-                              <label key={other.name} className="flex items-center gap-1 text-[12px]">
-                                <input
-                                  type="checkbox"
-                                  checked={g.inherits.includes(other.name)}
-                                  onChange={() => toggleInherit(g, other.name)}
-                                  className="accent-[var(--mc-cyan-500)]"
-                                />
-                                {other.name}
-                              </label>
-                            ))}
-                            {groups.length <= 1 && <span className="text-[12px] text-[var(--mc-text-muted)]">No other groups to inherit from.</span>}
-                          </div>
-                        )}
+                            {isAdmin && (
+                              <Well className="flex flex-wrap items-end gap-4 !p-3">
+                                <label className="flex flex-col gap-1">
+                                  <span className="field-label">Prefix</span>
+                                  <input
+                                    defaultValue={g.prefix}
+                                    onBlur={(e) => {
+                                      if (e.target.value !== g.prefix) setGroupField(g.name, 'prefix', e.target.value);
+                                    }}
+                                    className="field field--sm mono w-28"
+                                  />
+                                </label>
+                                <label className="flex flex-col gap-1">
+                                  <span className="field-label">Suffix</span>
+                                  <input
+                                    defaultValue={g.suffix}
+                                    onBlur={(e) => {
+                                      if (e.target.value !== g.suffix) setGroupField(g.name, 'suffix', e.target.value);
+                                    }}
+                                    className="field field--sm mono w-28"
+                                  />
+                                </label>
+                                <label className="flex flex-col gap-1">
+                                  <span className="field-label">Priority</span>
+                                  <input
+                                    type="number"
+                                    defaultValue={g.priority}
+                                    onBlur={(e) => {
+                                      const v = parseInt(e.target.value, 10);
+                                      if (!Number.isNaN(v) && v !== g.priority) setGroupField(g.name, 'priority', v);
+                                    }}
+                                    className="field field--sm mono w-24"
+                                  />
+                                </label>
+                                <label className="flex min-h-[40px] items-center gap-2 text-sm">
+                                  <input
+                                    type="checkbox"
+                                    defaultChecked={g.isDefault}
+                                    onChange={(e) => {
+                                      if (e.target.checked) setGroupField(g.name, 'isDefault', true);
+                                      else e.target.checked = true; // "default" can only move to another group, not be unset directly
+                                    }}
+                                  />
+                                  Default group
+                                </label>
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingInherits((s) => ({ ...s, [g.name]: !s[g.name] }))}
+                                  aria-expanded={!!editingInherits[g.name]}
+                                  className="btn btn-ghost btn-sm"
+                                >
+                                  Inherits <span className="readout">({g.inherits.length})</span>
+                                </button>
+                              </Well>
+                            )}
 
-                        <div className="mb-3">
-                          <PermissionPills
-                            permissions={g.permissions ?? []}
-                            catalog={nodeCatalog}
-                            onRemove={isAdmin ? (p) => removeGroupPermission(g.name, p) : undefined}
-                          />
-                        </div>
-                        {isAdmin && (
-                          <div className="flex gap-1.5">
-                            <NodeInput
-                              value={newPerm[`group:${g.name}`] ?? ''}
-                              onChange={(v) => setNewPerm((s) => ({ ...s, [`group:${g.name}`]: v }))}
-                              placeholder="neoessentials.node"
+                            {editingInherits[g.name] && (
+                              <Well className="flex flex-wrap gap-x-4 gap-y-2 !p-3">
+                                {groups.filter((other) => other.name !== g.name).map((other) => (
+                                  <label key={other.name} className="flex items-center gap-2 text-sm">
+                                    <input
+                                      type="checkbox"
+                                      checked={g.inherits.includes(other.name)}
+                                      onChange={() => toggleInherit(g, other.name)}
+                                    />
+                                    <span className="mono">{other.name}</span>
+                                  </label>
+                                ))}
+                                {groups.length <= 1 && <span className="text-sm text-ink-2">No other groups to inherit from.</span>}
+                              </Well>
+                            )}
+
+                            <PermissionPills
+                              permissions={g.permissions ?? []}
+                              catalog={nodeCatalog}
+                              onRemove={isAdmin ? (p) => removeGroupPermission(g.name, p) : undefined}
                             />
-                            <button
-                              onClick={() => addGroupPermission(g.name)}
-                              className="btn-pop text-[12px] px-3 py-1.5 rounded-[var(--radius)] bg-[var(--mc-cyan-500)] text-[#0a1620] font-medium transition-colors hover:bg-[var(--mc-cyan-400)]"
-                            >
-                              Add
-                            </button>
+                            {isAdmin && (
+                              <div className="flex gap-2">
+                                <NodeInput
+                                  value={newPerm[`group:${g.name}`] ?? ''}
+                                  onChange={(v) => setNewPerm((s) => ({ ...s, [`group:${g.name}`]: v }))}
+                                  placeholder="neoessentials.node"
+                                />
+                                <button onClick={() => addGroupPermission(g.name)} className="btn btn-primary btn-sm">
+                                  Add
+                                </button>
+                              </div>
+                            )}
                           </div>
                         )}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-              {groups.length === 0 && (
-                <div className="text-center py-8 text-[13px] text-[var(--mc-text-muted)]">No groups configured.</div>
+                      </li>
+                    );
+                  })}
+                </ul>
               )}
-            </Card>
+            </Panel>
 
             {isAdmin && (
-              <Card title="Create group" icon={Plus} accent="purple" padded className="h-fit">
-                <form onSubmit={createGroup} className="flex flex-col gap-3">
-                  <label className="flex flex-col gap-1 text-[12px] text-[var(--mc-text-secondary)]">
-                    Name
+              <Instrument label="CREATE GROUP" className="h-fit">
+                <form onSubmit={createGroup} className="flex flex-col gap-4">
+                  <h2 className="section-title">Create group</h2>
+                  <div>
+                    <FieldHead htmlFor="group-name" label="Name" fieldId="name" />
                     <input
+                      id="group-name"
                       value={groupForm.data.name}
                       onChange={(e) => groupForm.setData('name', e.target.value)}
-                      className="font-data text-[13px] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] rounded-[8px] px-2.5 py-1.5 text-[var(--mc-text-primary)] outline-none transition-colors focus:border-[var(--mc-cyan-400)]"
+                      className="field field--sm mono"
                     />
-                  </label>
-                  <label className="flex flex-col gap-1 text-[12px] text-[var(--mc-text-secondary)]">
-                    Prefix
+                  </div>
+                  <div>
+                    <FieldHead htmlFor="group-prefix" label="Prefix" fieldId="prefix" />
                     <input
+                      id="group-prefix"
                       value={groupForm.data.prefix}
                       onChange={(e) => groupForm.setData('prefix', e.target.value)}
-                      className="font-data text-[13px] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] rounded-[8px] px-2.5 py-1.5 text-[var(--mc-text-primary)] outline-none transition-colors focus:border-[var(--mc-cyan-400)]"
+                      className="field field--sm mono"
                     />
-                  </label>
-                  <label className="flex flex-col gap-1 text-[12px] text-[var(--mc-text-secondary)]">
-                    Suffix
+                  </div>
+                  <div>
+                    <FieldHead htmlFor="group-suffix" label="Suffix" fieldId="suffix" />
                     <input
+                      id="group-suffix"
                       value={groupForm.data.suffix}
                       onChange={(e) => groupForm.setData('suffix', e.target.value)}
-                      className="font-data text-[13px] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] rounded-[8px] px-2.5 py-1.5 text-[var(--mc-text-primary)] outline-none transition-colors focus:border-[var(--mc-cyan-400)]"
+                      className="field field--sm mono"
                     />
-                  </label>
-                  <label className="flex flex-col gap-1 text-[12px] text-[var(--mc-text-secondary)]">
-                    Priority
+                  </div>
+                  <div>
+                    <FieldHead htmlFor="group-priority" label="Priority" fieldId="priority" />
                     <input
+                      id="group-priority"
                       type="number"
                       value={groupForm.data.priority}
                       onChange={(e) => groupForm.setData('priority', parseInt(e.target.value, 10) || 0)}
-                      className="font-data text-[13px] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] rounded-[8px] px-2.5 py-1.5 text-[var(--mc-text-primary)] outline-none transition-colors focus:border-[var(--mc-cyan-400)]"
+                      className="field field--sm mono"
                     />
-                  </label>
-                  <label className="flex items-center gap-2 text-[12px] text-[var(--mc-text-secondary)]">
+                  </div>
+                  <label className="flex items-center gap-2 text-sm">
                     <input
                       type="checkbox"
                       checked={groupForm.data.isDefault}
                       onChange={(e) => groupForm.setData('isDefault', e.target.checked)}
-                      className="accent-[var(--mc-cyan-500)]"
                     />
                     Make default group
                   </label>
-                  <button
-                    type="submit"
-                    disabled={groupForm.processing}
-                    className="btn-pop text-[13px] px-3 py-2 rounded-[var(--radius)] bg-[var(--mc-cyan-500)] text-[#0a1620] font-medium transition-colors hover:bg-[var(--mc-cyan-400)] disabled:opacity-50"
-                  >
+                  <SubmitButton pending={groupForm.processing} pendingLabel="Creating" className="btn btn-primary btn-block">
                     Create
-                  </button>
+                  </SubmitButton>
                 </form>
-              </Card>
+              </Instrument>
             )}
           </div>
 
-          <Card title="Online users" icon={UserCog} accent="cyan">
-            {users.length === 0 && (
-              <div className="text-center py-8 text-[13px] text-[var(--mc-text-muted)]">No players online.</div>
-            )}
-            {users.map((u) => {
-              const open = !!expandedUsers[u.username];
-              return (
-                <div key={u.username} className="border-b border-[var(--mc-border)] last:border-0">
-                  <button
-                    type="button"
-                    onClick={() => toggleUserExpanded(u.username)}
-                    className="w-full flex items-center gap-2.5 px-4 py-3 text-left text-[13px] transition-colors hover:bg-[var(--mc-bg-surface-raised)]"
-                  >
-                    <Chevron open={open} />
-                    <img
-                      src={`https://mc-heads.net/avatar/${u.uuid}/32`}
-                      alt=""
-                      className="h-5 w-5 rounded-[4px] shrink-0 [image-rendering:pixelated] border border-[var(--mc-border-strong)]"
-                    />
-                    <span className="font-medium">{u.username}</span>
-                    <span className="ml-auto flex items-center gap-2 text-[12px] text-[var(--mc-text-muted)]">
-                      {(u.permissions ?? []).length} permission{(u.permissions ?? []).length === 1 ? '' : 's'}
-                      <Badge variant="neutral">{u.group}</Badge>
-                    </span>
-                  </button>
+          <Panel
+            className="section"
+            title="Online users"
+            meta={`${users.length} ONLINE`}
+            bodyClassName=""
+          >
+            {users.length === 0 ? (
+              <EmptyState code="NO PLAYERS ONLINE" className="pt-4">No players online.</EmptyState>
+            ) : (
+              <ul className="rows">
+                {users.map((u) => {
+                  const open = !!expandedUsers[u.username];
+                  return (
+                    <li key={u.username} className="border-b border-rule">
+                      <button
+                        type="button"
+                        onClick={() => toggleUserExpanded(u.username)}
+                        aria-expanded={open}
+                        className={DISCLOSURE_BUTTON}
+                      >
+                        <Disclosure open={open} />
+                        <PlayerHead uuid={u.uuid} size={20} />
+                        <Callsign>{u.username}</Callsign>
+                        <span className="ml-auto flex items-center gap-3">
+                          <span className="readout text-ink-2">
+                            {(u.permissions ?? []).length} NODE{(u.permissions ?? []).length === 1 ? '' : 'S'}
+                          </span>
+                          <Slug title="Group">{u.group}</Slug>
+                        </span>
+                      </button>
 
-                  {open && (
-                    <div className="px-4 pb-4">
-                      {isAdmin && (
-                        <label className="flex items-center gap-2 mb-3 text-[12px] text-[var(--mc-text-secondary)]">
-                          Group
-                          <select
-                            value={u.group}
-                            onChange={(e) => setUserGroup(u.username, e.target.value)}
-                            className="font-data text-[12px] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] rounded-[6px] px-1.5 py-0.5 outline-none transition-colors focus:border-[var(--mc-cyan-400)]"
-                          >
-                            {groups.map((g) => (
-                              <option key={g.name} value={g.name}>{g.name}</option>
-                            ))}
-                          </select>
-                        </label>
-                      )}
-                      <div className="mb-3">
-                        <PermissionPills
-                          permissions={u.permissions ?? []}
-                          catalog={nodeCatalog}
-                          onRemove={isAdmin ? (p) => removeUserPermission(u.username, p) : undefined}
-                        />
-                      </div>
-                      {isAdmin && (
-                        <div className="flex gap-1.5">
-                          <NodeInput
-                            value={newPerm[`user:${u.username}`] ?? ''}
-                            onChange={(v) => setNewPerm((s) => ({ ...s, [`user:${u.username}`]: v }))}
-                            placeholder="neoessentials.node"
+                      {open && (
+                        <div className="flex flex-col gap-4 px-4 pb-5 pl-11">
+                          {isAdmin && (
+                            <label className="flex items-center gap-3">
+                              <span className="field-label">Group</span>
+                              <Select
+                                compact
+                                value={u.group}
+                                onChange={(e) => setUserGroup(u.username, e.target.value)}
+                                className="mono w-auto"
+                              >
+                                {groups.map((g) => (
+                                  <option key={g.name} value={g.name}>{g.name}</option>
+                                ))}
+                              </Select>
+                            </label>
+                          )}
+                          <PermissionPills
+                            permissions={u.permissions ?? []}
+                            catalog={nodeCatalog}
+                            onRemove={isAdmin ? (p) => removeUserPermission(u.username, p) : undefined}
                           />
-                          <button
-                            onClick={() => addUserPermission(u.username)}
-                            className="btn-pop text-[12px] px-3 py-1.5 rounded-[var(--radius)] bg-[var(--mc-cyan-500)] text-[#0a1620] font-medium transition-colors hover:bg-[var(--mc-cyan-400)]"
-                          >
-                            Add
-                          </button>
+                          {isAdmin && (
+                            <div className="flex gap-2">
+                              <NodeInput
+                                value={newPerm[`user:${u.username}`] ?? ''}
+                                onChange={(v) => setNewPerm((s) => ({ ...s, [`user:${u.username}`]: v }))}
+                                placeholder="neoessentials.node"
+                              />
+                              <button onClick={() => addUserPermission(u.username)} className="btn btn-primary btn-sm">
+                                Add
+                              </button>
+                            </div>
+                          )}
                         </div>
                       )}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </Card>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Panel>
 
           {isAdmin && (
-            <Card title="Manage another player" icon={Search} accent="purple">
-              <div className="px-4 py-3 border-b border-[var(--mc-border)]">
-                <form onSubmit={runLookup} className="flex gap-1.5">
-                  <input
-                    value={lookupInput}
-                    onChange={(e) => setLookupInput(e.target.value)}
-                    placeholder="Username (online or offline)"
-                    className="flex-1 font-data text-[13px] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] rounded-[8px] px-2.5 py-1.5 text-[var(--mc-text-primary)] outline-none transition-colors focus:border-[var(--mc-cyan-400)]"
-                  />
-                  <button
-                    type="submit"
-                    className="btn-pop text-[13px] px-3 py-1.5 rounded-[var(--radius)] bg-[var(--mc-cyan-500)] text-[#0a1620] font-medium transition-colors hover:bg-[var(--mc-cyan-400)]"
-                  >
-                    Look up
-                  </button>
-                </form>
-              </div>
+            <Instrument label="PLAYER LOOKUP" className="section">
+              <h2 className="section-title mb-4">Manage another player</h2>
+              <form onSubmit={runLookup} className="flex gap-2">
+                <input
+                  value={lookupInput}
+                  onChange={(e) => setLookupInput(e.target.value)}
+                  placeholder="Username (online or offline)"
+                  aria-label="Username"
+                  className="field field--sm mono min-w-0 flex-1"
+                />
+                <button type="submit" className="btn btn-primary btn-sm">
+                  Look up
+                </button>
+              </form>
 
               {lookupQuery && (
-                <div className="px-4 py-4 text-[13px]">
+                <div className="mt-5 border-t border-rule pt-4">
                   {!lookupResult?.success ? (
-                    <div className="text-[var(--mc-ember-500)]">
+                    <Notice tone="err">
                       {lookupResult?.message ?? `Could not find a player named '${lookupQuery}'.`}
-                    </div>
+                    </Notice>
                   ) : (
-                    <>
-                      <div className="flex items-center gap-2 mb-3">
-                        {lookupResult.uuid && (
-                          <img
-                            src={`https://mc-heads.net/avatar/${lookupResult.uuid}/32`}
-                            alt=""
-                            className="h-5 w-5 rounded-[4px] shrink-0 [image-rendering:pixelated] border border-[var(--mc-border-strong)]"
-                          />
-                        )}
-                        <span className="font-medium">{lookupResult.username}</span>
-                        <Badge variant={lookupResult.online ? 'moss' : 'neutral'} dot={lookupResult.online}>
-                          {lookupResult.online ? 'online' : 'offline'}
-                        </Badge>
-                        <select
+                    <div className="flex flex-col gap-4">
+                      <div className="flex flex-wrap items-center gap-3">
+                        {lookupResult.uuid && <PlayerHead uuid={lookupResult.uuid} size={20} />}
+                        <Callsign>{lookupResult.username}</Callsign>
+                        <Presence online={!!lookupResult.online} />
+                        <Select
+                          compact
+                          aria-label="Group"
                           value={lookupResult.group}
                           onChange={(e) => setUserGroup(lookupResult.username!, e.target.value)}
-                          className="font-data text-[12px] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] rounded-[6px] px-1.5 py-0.5 outline-none transition-colors focus:border-[var(--mc-cyan-400)]"
+                          className="mono w-auto"
                         >
                           {groups.map((g) => (
                             <option key={g.name} value={g.name}>{g.name}</option>
                           ))}
-                        </select>
+                        </Select>
                       </div>
-                      <div className="mb-3">
-                        <PermissionPills
-                          permissions={lookupResult.permissions ?? []}
-                          catalog={nodeCatalog}
-                          onRemove={(p) => removeUserPermission(lookupResult.username!, p)}
-                        />
-                      </div>
-                      <div className="flex gap-1.5">
+                      <PermissionPills
+                        permissions={lookupResult.permissions ?? []}
+                        catalog={nodeCatalog}
+                        onRemove={(p) => removeUserPermission(lookupResult.username!, p)}
+                      />
+                      <div className="flex gap-2">
                         <NodeInput
                           value={newPerm[`user:${lookupResult.username}`] ?? ''}
                           onChange={(v) => setNewPerm((s) => ({ ...s, [`user:${lookupResult.username}`]: v }))}
                           placeholder="neoessentials.node"
                         />
-                        <button
-                          onClick={() => addUserPermission(lookupResult.username!)}
-                          className="btn-pop text-[12px] px-3 py-1.5 rounded-[var(--radius)] bg-[var(--mc-cyan-500)] text-[#0a1620] font-medium transition-colors hover:bg-[var(--mc-cyan-400)]"
-                        >
+                        <button onClick={() => addUserPermission(lookupResult.username!)} className="btn btn-primary btn-sm">
                           Add
                         </button>
                       </div>
-                    </>
+                    </div>
                   )}
                 </div>
               )}
-            </Card>
+            </Instrument>
           )}
 
-          <div className="grid grid-cols-[1fr_320px] gap-5">
-            <Card title="Permission aliases" icon={Link2} accent="cyan">
-              {Object.entries(aliases).length === 0 && (
-                <div className="text-center py-8 text-[13px] text-[var(--mc-text-muted)]">No aliases configured.</div>
+          <div className="section grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
+            <Panel
+              title="Permission aliases"
+              meta={`${Object.entries(aliases).length} ALIAS${Object.entries(aliases).length === 1 ? '' : 'ES'}`}
+              bodyClassName=""
+            >
+              {Object.entries(aliases).length === 0 ? (
+                <EmptyState code="NO ALIASES" className="pt-4">No aliases configured.</EmptyState>
+              ) : (
+                <Rows>
+                  {Object.entries(aliases).map(([alias, canonical]) => (
+                    <Row key={alias} columns="minmax(0,1fr) auto">
+                      <span className="mono break-all text-[13px]">
+                        {alias} <span className="text-ink-2">&rarr;</span> {canonical}
+                      </span>
+                      {isAdmin ? (
+                        <RowAside>
+                          <button onClick={() => deleteAlias(alias)} className="btn btn-danger btn-sm">
+                            Delete
+                          </button>
+                        </RowAside>
+                      ) : (
+                        <span />
+                      )}
+                    </Row>
+                  ))}
+                </Rows>
               )}
-              {Object.entries(aliases).map(([alias, canonical]) => (
-                <div key={alias} className="flex items-center px-4 py-2.5 border-b border-[var(--mc-border)] last:border-0 text-[13px] font-data transition-colors hover:bg-[var(--mc-bg-surface-raised)]">
-                  <span className="flex-1">{alias} &rarr; {canonical}</span>
-                  {isAdmin && (
-                    <button
-                      onClick={() => deleteAlias(alias)}
-                      className="text-[12px] px-2.5 py-1 rounded-[var(--radius)] bg-[var(--mc-ember-500)] text-white transition-colors hover:bg-[var(--mc-ember-600,var(--mc-ember-500))]"
-                    >
-                      Delete
-                    </button>
-                  )}
-                </div>
-              ))}
-            </Card>
+            </Panel>
 
             {isAdmin && (
-              <Card title="Add alias" icon={Key} accent="purple" padded className="h-fit">
-                <form onSubmit={createAlias} className="flex flex-col gap-3">
-                  <label className="flex flex-col gap-1 text-[12px] text-[var(--mc-text-secondary)]">
-                    Alias
+              <Instrument label="ADD ALIAS" className="h-fit">
+                <form onSubmit={createAlias} className="flex flex-col gap-4">
+                  <h2 className="section-title">Add alias</h2>
+                  <div>
+                    <FieldHead htmlFor="alias-alias" label="Alias" fieldId="alias" />
                     <input
+                      id="alias-alias"
                       value={aliasForm.data.alias}
                       onChange={(e) => aliasForm.setData('alias', e.target.value)}
-                      className="font-data text-[13px] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] rounded-[8px] px-2.5 py-1.5 text-[var(--mc-text-primary)] outline-none transition-colors focus:border-[var(--mc-cyan-400)]"
+                      className="field field--sm mono"
                     />
-                  </label>
-                  <label className="flex flex-col gap-1 text-[12px] text-[var(--mc-text-secondary)]">
-                    Canonical node
-                    <NodeInput
-                      value={aliasForm.data.canonical}
-                      onChange={(v) => aliasForm.setData('canonical', v)}
-                      placeholder=""
-                    />
-                  </label>
-                  <button
-                    type="submit"
-                    disabled={aliasForm.processing}
-                    className="btn-pop text-[13px] px-3 py-2 rounded-[var(--radius)] bg-[var(--mc-cyan-500)] text-[#0a1620] font-medium transition-colors hover:bg-[var(--mc-cyan-400)] disabled:opacity-50"
-                  >
+                  </div>
+                  <div>
+                    <FieldHead htmlFor="alias-canonical" label="Canonical node" fieldId="canonical" />
+                    <div className="flex">
+                      <NodeInput
+                        id="alias-canonical"
+                        value={aliasForm.data.canonical}
+                        onChange={(v) => aliasForm.setData('canonical', v)}
+                        placeholder=""
+                      />
+                    </div>
+                  </div>
+                  <SubmitButton pending={aliasForm.processing} pendingLabel="Adding" className="btn btn-primary btn-block">
                     Add
-                  </button>
+                  </SubmitButton>
                 </form>
-              </Card>
+              </Instrument>
             )}
           </div>
         </div>

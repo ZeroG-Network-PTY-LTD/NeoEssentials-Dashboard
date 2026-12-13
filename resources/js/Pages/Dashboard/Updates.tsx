@@ -1,22 +1,19 @@
 import { Head, useForm, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import DashboardLayout from '@/Layouts/DashboardLayout';
-import Card from '@/Components/Dashboard/Card';
-import PageHeading from '@/Components/Dashboard/PageHeading';
-import Badge from '@/Components/Dashboard/Badge';
 import type { PageProps } from '@/types';
 import {
-  RefreshCw,
-  GitBranch,
-  GitMerge,
-  UploadCloud,
-  ExternalLink,
-  AlertTriangle,
-  CheckCircle2,
-  PackageCheck,
-  ChevronDown,
-  History,
-} from 'lucide-react';
+  ChartBand,
+  FieldHead,
+  Instrument,
+  Notice,
+  Panel,
+  PendingLabel,
+  Select,
+  StateWord,
+  SubmitButton,
+  Telemetry,
+} from '@/Components/Station';
 
 interface CurrentVersion {
   commit: string | null;
@@ -105,7 +102,7 @@ export default function Updates({ current, github, release, releases, repo, bran
     if (!target) return;
     const downgrading = releases[0]?.tagName !== selectedTag;
     if (!confirm(
-      `This will download ${target.assetName} (${target.name}) and apply it over the running app${downgrading ? ' — this is OLDER than what\'s currently installed, i.e. a downgrade' : ''}. Continue?`,
+      `This will download ${target.assetName} (${target.name}) and apply it over the running app${downgrading ? ': this is OLDER than what\'s currently installed, i.e. a downgrade' : ''}. Continue?`,
     )) return;
     setApplyingVersion(true);
     router.post(route('dashboard.updates.apply-release-version'), { tag: selectedTag }, {
@@ -127,29 +124,31 @@ export default function Updates({ current, github, release, releases, repo, bran
 
   const maxUploadMb = Math.round(maxUploadKb / 1024);
   const updateAvailable = release.available ? release.updateAvailable : github.updateAvailable;
-  // Whichever check actually drove the badge above — release.checkedAt when the
+  // Whichever check actually drove the badge above: release.checkedAt when the
   // release path is what's being trusted, github.checkedAt otherwise. Cached for up
   // to config('selfupdate.check_cache_ttl') (5 min by default), so this can lag a
   // freshly-published release for a few minutes until "Check now" or the cache
-  // naturally expires — surfacing it here is what makes that lag legible instead of
+  // naturally expires: surfacing it here is what makes that lag legible instead of
   // looking like a wrong/contradictory badge.
   const checkedAt = release.available ? release.checkedAt : (github.checkedAt ?? release.checkedAt);
 
   return (
     <DashboardLayout>
       <Head title="Updates" />
-      <PageHeading
+      <ChartBand
         title="Updates"
-        icon={RefreshCw}
-        subtitle={`Tracking ${repo} @ ${branch}`}
-        action={
+        kicker={`UPDATES · ${current.shortCommit ?? current.label ?? current.source.toUpperCase()}`}
+        subtitle={<>Tracking <span className="mono">{repo}</span> @ <span className="mono">{branch}</span></>}
+        aside={
           (release.reachable || github.reachable) && (
             <div className="flex flex-col items-end gap-1">
-              <Badge variant={updateAvailable ? 'cyan' : 'moss'} dot={updateAvailable}>
-                {updateAvailable ? 'Update available' : 'Up to date'}
-              </Badge>
+              <StateWord
+                tone={updateAvailable ? 'warn' : 'ok'}
+                code={updateAvailable ? 'UPDATE AVAILABLE' : 'UP TO DATE'}
+                srLabel={updateAvailable ? 'Update available' : 'Up to date'}
+              />
               {checkedAt && (
-                <span className="text-[11px] text-[var(--mc-text-muted)]">
+                <span className="readout text-ink-2">
                   Checked {new Date(checkedAt).toLocaleTimeString()}
                 </span>
               )}
@@ -159,255 +158,232 @@ export default function Updates({ current, github, release, releases, repo, bran
       />
 
       {props.flash?.updateLog && (
-        <div className="mb-5">
-          <Card
-            title="Last run output"
-            icon={props.flash?.error ? AlertTriangle : CheckCircle2}
-            accent={props.flash?.error ? 'ember' : 'moss'}
-            padded
+        <Panel
+          className="mb-12"
+          title="Last run output"
+          meta={props.flash?.error ? 'EXIT · ERR' : 'EXIT · OK'}
+        >
+          <pre
+            className={`log-block log-block--plain max-h-80 overflow-auto whitespace-pre-wrap break-words ${props.flash?.error ? 'shadow-[inset_3px_0_0_var(--danger)]' : 'shadow-[inset_3px_0_0_var(--ok)]'}`}
           >
-            <pre className="max-h-80 overflow-auto whitespace-pre-wrap break-words font-data text-[11.5px] leading-relaxed text-[var(--mc-text-secondary)]">
-              {props.flash.updateLog}
-            </pre>
-          </Card>
-        </div>
+            {props.flash.updateLog}
+          </pre>
+        </Panel>
       )}
 
-      <div className="grid grid-cols-2 gap-5 mb-5">
-        <Card title="Current version" icon={GitBranch} accent="cyan" padded>
-          <dl className="flex flex-col gap-2 text-[13px]">
-            {current.source === 'git' ? (
-              <div className="flex justify-between">
-                <dt className="text-[var(--mc-text-secondary)]">Commit</dt>
-                <dd className="font-data">{current.shortCommit ?? '—'}</dd>
-              </div>
-            ) : (
-              // Installer/updater packages have no git commit to show — the Label row
-              // below (the build's short SHA baked into version.json) is the
-              // equivalent identifier for a zip-based install.
-              <div className="flex justify-between">
-                <dt className="text-[var(--mc-text-secondary)]">Installed from</dt>
-                <dd>package (no git checkout)</dd>
-              </div>
-            )}
-            <div className="flex justify-between">
-              <dt className="text-[var(--mc-text-secondary)]">Branch</dt>
-              <dd className="font-data">{current.branch ?? '—'}</dd>
-            </div>
-            <div className="flex justify-between">
-              <dt className="text-[var(--mc-text-secondary)]">Source</dt>
-              <dd>
-                <Badge variant={current.source === 'git' ? 'cyan' : current.source === 'installer' || current.source === 'updater' ? 'purple' : 'neutral'}>
-                  {current.source}
-                </Badge>
-              </dd>
-            </div>
-            {current.label && (
-              <div className="flex justify-between">
-                <dt className="text-[var(--mc-text-secondary)]">Label</dt>
-                <dd className="font-data text-right">{current.label}</dd>
-              </div>
-            )}
-            <div className="flex justify-between">
-              <dt className="text-[var(--mc-text-secondary)]">Last applied</dt>
-              <dd className="text-right">{current.appliedAt ? new Date(current.appliedAt).toLocaleString() : '—'}</dd>
-            </div>
-          </dl>
-        </Card>
+      <div className="mb-12 grid gap-12 lg:grid-cols-2 lg:gap-8">
+        <Panel title="Current version" meta={current.source.toUpperCase()}>
+          <Telemetry
+            items={[
+              current.source === 'git'
+                ? { label: 'Commit', value: current.shortCommit ?? '---' }
+                : // Installer/updater packages have no git commit to show: the Label row
+                  // below (the build's short SHA baked into version.json) is the
+                  // equivalent identifier for a zip-based install.
+                  { label: 'Installed from', value: <span className="font-sans">package (no git checkout)</span> },
+              { label: 'Branch', value: current.branch ?? '---' },
+              { label: 'Source', value: <span className="slug">{current.source}</span> },
+              ...(current.label ? [{ label: 'Label', value: current.label, wide: true }] : []),
+              {
+                label: 'Last applied',
+                value: current.appliedAt ? new Date(current.appliedAt).toLocaleString() : '---',
+                wide: true,
+              },
+            ]}
+          />
+        </Panel>
 
-        <Card
-          title="Update package (recommended)"
-          icon={PackageCheck}
-          accent="moss"
-          padded
-          action={
-            <button
-              onClick={checkNow}
-              className="flex items-center gap-1.5 text-[12px] px-2.5 py-1 rounded-[var(--radius)] border border-[var(--mc-border-strong)] hover:bg-[var(--mc-bg-surface-raised)] transition-colors"
-            >
-              <RefreshCw size={12} strokeWidth={2} />
+        <Instrument label="UPDATE PACKAGE" className="h-fit">
+          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
+            <h2 className="section-title">Update package (recommended)</h2>
+            <button type="button" onClick={checkNow} className="btn btn-ghost btn-sm">
               Check now
             </button>
-          }
-        >
+          </div>
           {!release.reachable ? (
-            <div className="text-[13px] text-[var(--mc-ember-500)] flex items-start gap-2">
-              <AlertTriangle size={15} className="shrink-0 mt-0.5" />
-              <span>{release.error ?? "Couldn't reach the GitHub API."}</span>
-            </div>
+            <Notice tone="err" code="ERR · GITHUB">
+              {release.error ?? "Couldn't reach the GitHub API."}
+            </Notice>
           ) : !release.available ? (
-            <p className="text-[13px] text-[var(--mc-text-muted)]">
-              No <code className="font-data">*-updater.zip</code> found on the latest GitHub release yet — use the
-              git-based update below instead, or wait for one to be published.
-            </p>
+            <Notice tone="hold" code="HOLD · NO PKG">
+              <span>
+                No <code className="mono">*-updater.zip</code> found on the latest GitHub release yet: use the
+                git-based update below instead, or wait for one to be published.
+              </span>
+            </Notice>
           ) : (
-            <dl className="flex flex-col gap-2 text-[13px]">
-              <div className="flex justify-between">
-                <dt className="text-[var(--mc-text-secondary)]">Release</dt>
-                <dd className="font-data">{release.tagName}</dd>
-              </div>
-              <div className="flex justify-between gap-3">
-                <dt className="text-[var(--mc-text-secondary)] shrink-0">Asset</dt>
-                <dd className="text-right truncate font-data text-[12px]" title={release.assetName}>
-                  {release.assetName}
-                </dd>
-              </div>
-              {release.publishedAt && (
-                <div className="flex justify-between">
-                  <dt className="text-[var(--mc-text-secondary)]">Published</dt>
-                  <dd>{new Date(release.publishedAt).toLocaleString()}</dd>
-                </div>
-              )}
+            <div className="flex flex-col gap-3">
+              <Telemetry
+                items={[
+                  { label: 'Release', value: release.tagName },
+                  ...(release.publishedAt
+                    ? [{ label: 'Published', value: new Date(release.publishedAt).toLocaleString() }]
+                    : []),
+                  {
+                    label: 'Asset',
+                    value: (
+                      <span className="block truncate text-[12px]" title={release.assetName}>
+                        {release.assetName}
+                      </span>
+                    ),
+                    wide: true,
+                  },
+                ]}
+              />
               {release.releaseUrl && (
-                <a
-                  href={release.releaseUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="flex items-center gap-1.5 text-[12px] text-[var(--mc-moss-400)] hover:underline mt-1"
-                >
-                  <ExternalLink size={12} />
-                  View release on GitHub
+                <a href={release.releaseUrl} target="_blank" rel="noreferrer" className="link text-[13px]">
+                  View release on GitHub ↗
                 </a>
               )}
 
-              <p className="text-[11.5px] text-[var(--mc-text-muted)] mt-1">
-                No git, Composer, or npm needed on this server — the package already has everything built in.
+              <p className="field-help !mt-0">
+                No git, Composer, or npm needed on this server: the package already has everything built in.
               </p>
 
               <button
+                type="button"
                 onClick={applyReleaseUpdate}
                 disabled={applyingRelease}
-                className="btn-pop mt-1 flex items-center justify-center gap-2 text-[13px] px-3 py-2 rounded-[var(--radius)] bg-[var(--mc-moss-500)] text-[#0a1620] font-medium hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
+                aria-busy={applyingRelease}
+                className="btn btn-primary btn-block"
               >
-                <PackageCheck size={14} strokeWidth={2} />
-                {applyingRelease ? 'Downloading & applying…' : 'Update now'}
+                {applyingRelease ? <PendingLabel>Downloading and applying</PendingLabel> : 'Update now'}
               </button>
-            </dl>
+            </div>
           )}
-        </Card>
+        </Instrument>
       </div>
 
       {releases.length > 0 && (
-        <Card title="Choose a version" icon={History} accent="cyan" padded className="mb-5">
-          <p className="text-[12.5px] text-[var(--mc-text-secondary)] mb-3">
-            Every build is kept — pick an older one to roll back to if the latest update caused a problem.
+        <Instrument label="ROLLBACK" className="mb-12">
+          <h2 className="section-title mb-1">Choose a version</h2>
+          <p className="mb-4 text-[14px] text-ink-2">
+            Every build is kept: pick an older one to roll back to if the latest update caused a problem.
           </p>
-          <div className="flex gap-2">
-            <select
+          <FieldHead htmlFor="update-version" label="Version" fieldId="tag" />
+          <div className="flex flex-wrap gap-2">
+            <Select
+              id="update-version"
               value={selectedTag}
               onChange={(e) => setSelectedTag(e.target.value)}
-              className="flex-1 font-data text-[13px] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] rounded-[8px] px-2.5 py-1.5 text-[var(--mc-text-primary)] outline-none transition-colors focus:border-[var(--mc-cyan-400)]"
+              className="mono min-w-0 flex-1"
             >
               {releases.map((r, i) => (
                 <option key={r.tagName} value={r.tagName}>
-                  {r.name} {i === 0 ? '(latest)' : ''} {r.isCurrent ? '— currently installed' : ''}
-                  {r.publishedAt ? ` — ${new Date(r.publishedAt).toLocaleDateString()}` : ''}
+                  {r.name} {i === 0 ? '(latest)' : ''} {r.isCurrent ? '· currently installed' : ''}
+                  {r.publishedAt ? ` · ${new Date(r.publishedAt).toLocaleDateString()}` : ''}
                 </option>
               ))}
-            </select>
+            </Select>
             <button
+              type="button"
               onClick={applyVersion}
               disabled={applyingVersion || !selectedTag}
-              className="btn-pop shrink-0 flex items-center gap-1.5 text-[13px] px-3 py-2 rounded-[var(--radius)] border border-[var(--mc-border-strong)] hover:bg-[var(--mc-bg-surface-raised)] transition-colors disabled:opacity-50"
+              aria-busy={applyingVersion}
+              className="btn btn-secondary shrink-0"
             >
-              <History size={14} />
-              {applyingVersion ? 'Applying…' : 'Apply this version'}
+              {applyingVersion ? <PendingLabel>Applying</PendingLabel> : 'Apply this version'}
             </button>
           </div>
-        </Card>
+        </Instrument>
       )}
 
       <button
+        type="button"
         onClick={() => setShowGitFallback((v) => !v)}
-        className="mb-2 flex items-center gap-1.5 text-[12.5px] text-[var(--mc-text-muted)] hover:text-[var(--mc-text-secondary)] transition-colors"
+        aria-expanded={showGitFallback}
+        className="btn btn-ghost btn-sm mb-3 text-ink-2"
       >
-        <ChevronDown size={14} className={`transition-transform ${showGitFallback ? 'rotate-180' : ''}`} />
+        <span className="mono" aria-hidden="true">{showGitFallback ? '−' : '+'}</span>
         {showGitFallback ? 'Hide' : 'Show'} git-based update (requires git/Composer/npm on this server)
       </button>
 
       {showGitFallback && (
-        <Card title="Update via git" icon={GitMerge} accent="purple" padded className="mb-5">
+        <Instrument label="GIT UPDATE" className="mb-12">
+          <h2 className="section-title mb-4">Update via git</h2>
           {!github.reachable ? (
-            <div className="text-[13px] text-[var(--mc-ember-500)] flex items-start gap-2">
-              <AlertTriangle size={15} className="shrink-0 mt-0.5" />
-              <span>{github.error ?? "Couldn't reach the GitHub API."}</span>
-            </div>
+            <Notice tone="err" code="ERR · GITHUB">
+              {github.error ?? "Couldn't reach the GitHub API."}
+            </Notice>
           ) : (
-            <dl className="flex flex-col gap-2 text-[13px]">
-              <div className="flex justify-between">
-                <dt className="text-[var(--mc-text-secondary)]">Latest commit</dt>
-                <dd className="font-data">{github.latestShortSha ?? '—'}</dd>
-              </div>
-              {github.latestMessage && (
-                <div className="flex justify-between gap-3">
-                  <dt className="text-[var(--mc-text-secondary)] shrink-0">Message</dt>
-                  <dd className="text-right truncate" title={github.latestMessage}>
-                    {github.latestMessage.split('\n')[0]}
-                  </dd>
-                </div>
-              )}
-              {github.latestDate && (
-                <div className="flex justify-between">
-                  <dt className="text-[var(--mc-text-secondary)]">Date</dt>
-                  <dd>{new Date(github.latestDate).toLocaleString()}</dd>
-                </div>
-              )}
+            <div className="flex flex-col gap-3">
+              <Telemetry
+                items={[
+                  { label: 'Latest commit', value: github.latestShortSha ?? '---' },
+                  ...(github.latestDate
+                    ? [{ label: 'Date', value: new Date(github.latestDate).toLocaleString() }]
+                    : []),
+                  ...(github.latestMessage
+                    ? [
+                        {
+                          label: 'Message',
+                          value: (
+                            <span className="block truncate font-sans" title={github.latestMessage}>
+                              {github.latestMessage.split('\n')[0]}
+                            </span>
+                          ),
+                          wide: true,
+                        },
+                      ]
+                    : []),
+                ]}
+              />
               {github.compareUrl && (
-                <a
-                  href={github.compareUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="flex items-center gap-1.5 text-[12px] text-[var(--mc-purple-400)] hover:underline mt-1"
-                >
-                  <ExternalLink size={12} />
-                  View on GitHub
+                <a href={github.compareUrl} target="_blank" rel="noreferrer" className="link text-[13px]">
+                  View on GitHub ↗
                 </a>
               )}
 
               <button
+                type="button"
                 onClick={applyGitUpdate}
                 disabled={applying || !github.updateAvailable}
-                className="btn-pop mt-2 flex items-center justify-center gap-2 text-[13px] px-3 py-2 rounded-[var(--radius)] bg-[var(--mc-cyan-500)] text-[#0a1620] font-medium hover:bg-[var(--mc-cyan-400)] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                aria-busy={applying}
+                className="btn btn-primary btn-block mt-1"
               >
-                <GitMerge size={14} strokeWidth={2} />
-                {applying ? 'Updating…' : github.updateAvailable ? 'Update now' : 'Already up to date'}
+                {applying ? <PendingLabel>Updating</PendingLabel> : github.updateAvailable ? 'Update now' : 'Already up to date'}
               </button>
-            </dl>
+            </div>
           )}
-        </Card>
+        </Instrument>
       )}
 
-      <Card title="Upload installer / updater package" icon={UploadCloud} accent="cyan" padded>
-        <p className="text-[12.5px] text-[var(--mc-text-secondary)] mb-3">
+      <Instrument label="UPLOAD PACKAGE">
+        <h2 className="section-title mb-1">Upload installer / updater package</h2>
+        <p className="mb-4 text-[14px] text-ink-2">
           For servers that can't reach GitHub directly, or a manual deploy: upload a{' '}
-          <code className="font-data text-[var(--mc-cyan-400)]">*_installer.zip</code> (fresh install) or{' '}
-          <code className="font-data text-[var(--mc-purple-400)]">*-updater.zip</code> (incremental update). The
-          package is extracted and overlaid onto the app — <code className="font-data">.env</code>,{' '}
-          <code className="font-data">storage/</code>, <code className="font-data">vendor/</code>, and{' '}
-          <code className="font-data">node_modules/</code> are never touched — then dependencies are reinstalled
+          <code className="mono text-ink">*_installer.zip</code> (fresh install) or{' '}
+          <code className="mono text-ink">*-updater.zip</code> (incremental update). The
+          package is extracted and overlaid onto the app (<code className="mono">.env</code>,{' '}
+          <code className="mono">storage/</code>, <code className="mono">vendor/</code>, and{' '}
+          <code className="mono">node_modules/</code> are never touched), then dependencies are reinstalled
           and rebuilt automatically. Max {maxUploadMb}MB.
         </p>
 
-        <form onSubmit={submitUpload} className="flex items-center gap-3">
-          <input
-            type="file"
-            accept=".zip"
-            onChange={(e) => uploadForm.setData('package', e.target.files?.[0] ?? null)}
-            className="flex-1 text-[12.5px] file:mr-3 file:rounded-[8px] file:border-0 file:bg-[var(--mc-bg-surface-raised)] file:px-3 file:py-1.5 file:text-[12px] file:text-[var(--mc-text-primary)] text-[var(--mc-text-secondary)]"
-          />
-          <button
-            type="submit"
-            disabled={uploadForm.processing || !uploadForm.data.package}
-            className="btn-pop flex items-center gap-1.5 text-[13px] px-3 py-2 rounded-[var(--radius)] bg-[var(--mc-cyan-500)] text-[#0a1620] font-medium hover:bg-[var(--mc-cyan-400)] transition-colors disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
-          >
-            <UploadCloud size={14} strokeWidth={2} />
-            {uploadForm.processing ? 'Uploading…' : 'Upload & apply'}
-          </button>
+        <form onSubmit={submitUpload} className="flex flex-col gap-3">
+          <label className="dropzone">
+            <span className="sr-only">Package file</span>
+            <input
+              type="file"
+              accept=".zip"
+              onChange={(e) => uploadForm.setData('package', e.target.files?.[0] ?? null)}
+              aria-invalid={!!uploadForm.errors.package}
+              className="text-[13px] text-ink-2"
+            />
+            <span className="dropzone-spec block">{`ZIP · MAX ${maxUploadMb} MB`}</span>
+          </label>
+          <div>
+            <SubmitButton
+              pending={uploadForm.processing}
+              pendingLabel="Uploading"
+              disabled={!uploadForm.data.package}
+            >
+              Upload and apply
+            </SubmitButton>
+          </div>
         </form>
-        {uploadForm.errors.package && (
-          <div className="mt-2 text-[12px] text-[var(--mc-ember-500)]">{uploadForm.errors.package}</div>
-        )}
-      </Card>
+        {uploadForm.errors.package && <p className="field-error">{uploadForm.errors.package}</p>}
+      </Instrument>
     </DashboardLayout>
   );
 }

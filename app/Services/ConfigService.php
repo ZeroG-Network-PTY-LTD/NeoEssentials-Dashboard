@@ -281,7 +281,7 @@ class ConfigService
         try {
             $status = $this->mc->status();
 
-            return ['success' => true, 'message' => 'Connected — server reports '.($status['onlineCount'] ?? 0).' player(s) online.'];
+            return ['success' => true, 'message' => 'Connected: server reports '.($status['onlineCount'] ?? 0).' player(s) online.'];
         } catch (\Throwable $e) {
             return ['success' => false, 'message' => $e->getMessage()];
         }

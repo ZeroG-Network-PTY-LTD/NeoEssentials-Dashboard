@@ -15,6 +15,11 @@ use Inertia\Response;
  * here avoids shelling out (typical shared/cPanel hosting has no
  * proc_open/exec). App\Http\Middleware\EnsureInstalled routes every other
  * request here until storage/installed.lock exists.
+ *
+ * Once installed, the whole route group is locked at the route level by
+ * App\Http\Middleware\BlockInstallWhenInstalled ('install.locked'). The
+ * isInstalled() checks kept in index(), apiKeyConnect() and guard() below are
+ * now redundant defence in depth, not the primary lock.
  */
 class InstallController extends Controller
 {
@@ -146,7 +151,7 @@ class InstallController extends Controller
         $env = [
             'APP_URL' => $data['appUrl'],
             'DB_CONNECTION' => $data['driver'],
-        ];
+        ] + $this->install->productionEnv($data['appUrl']);
 
         if ($data['driver'] === 'mysql') {
             $env += [

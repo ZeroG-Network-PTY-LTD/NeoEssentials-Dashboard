@@ -5,13 +5,15 @@ import { Lock } from 'lucide-react';
 import DeleteUserForm from './Partials/DeleteUserForm';
 import DiscordConnectionForm from './Partials/DiscordConnectionForm';
 import MinecraftLinkForm from './Partials/MinecraftLinkForm';
+import TwoFactorAuthenticationForm, { TwoFactorState } from './Partials/TwoFactorAuthenticationForm';
 import UpdatePasswordForm from './Partials/UpdatePasswordForm';
 import UpdateProfileInformationForm from './Partials/UpdateProfileInformationForm';
 
 export default function Edit({
     mustVerifyEmail,
     status,
-}: PageProps<{ mustVerifyEmail: boolean; status?: string }>) {
+    twoFactor,
+}: PageProps<{ mustVerifyEmail: boolean; status?: string; twoFactor: TwoFactorState }>) {
     const { props } = usePage<PageProps>();
     const user = props.auth.user;
     const isAdmin = user.role === 'admin';
@@ -19,6 +21,14 @@ export default function Edit({
     // already shows as a toast on arrival, but that fades after 5s while this stays put for as
     // long as the account is actually still missing a link.
     const isLinked = isAdmin || (!!user.mc_uuid && !!user.discord_id);
+    // An admin still missing 2FA is redirected here by EnsureTwoFactorEnabled, so put the
+    // setup section first instead of making them scroll for it.
+    const twoFactorFirst = twoFactor.required && !twoFactor.enabled;
+    const twoFactorCard = (
+        <div id="two-factor" className="dash-card p-4 sm:p-6">
+            <TwoFactorAuthenticationForm twoFactor={twoFactor} />
+        </div>
+    );
 
     return (
         <DashboardLayout>
@@ -36,6 +46,8 @@ export default function Edit({
                         </span>
                     </div>
                 )}
+
+                {twoFactorFirst && twoFactorCard}
 
                 <div className="dash-card p-4 sm:p-6">
                     <UpdateProfileInformationForm
@@ -55,6 +67,8 @@ export default function Edit({
                 <div className="dash-card p-4 sm:p-6">
                     <UpdatePasswordForm />
                 </div>
+
+                {!twoFactorFirst && twoFactorCard}
 
                 <div className="dash-card p-4 sm:p-6">
                     <DeleteUserForm />

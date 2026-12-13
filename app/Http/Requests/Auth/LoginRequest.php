@@ -57,15 +57,20 @@ class LoginRequest extends FormRequest
      * Discord OAuth (see DiscordAuthController), matched against 'name' or
      * 'mc_username', which never touch the mod's own dashboard-account API.
      *
+     * Returns the verified account WITHOUT logging it in: the caller
+     * (AuthenticatedSessionController::store) decides whether to log in right
+     * away or to send the visitor to the two-factor challenge first, so an
+     * account with 2FA never holds an authenticated session before its second
+     * factor has been checked.
+     *
      * @throws ValidationException
      */
-    public function authenticate(): void
+    public function authenticate(): User
     {
         $this->ensureIsNotRateLimited();
 
         $login = trim($this->string('login')->toString());
         $password = $this->string('password')->toString();
-        $remember = $this->boolean('remember');
 
         $localUser = str_contains($login, '@')
             ? User::whereRaw('LOWER(email) = ?', [Str::lower($login)])->first()
@@ -85,10 +90,9 @@ class LoginRequest extends FormRequest
 
         if ($apiReachable && ($apiResult['success'] ?? false) && isset($apiResult['user'])) {
             $localUser = $this->mirrorModUser($apiResult['user'], $password);
-            Auth::login($localUser, $remember);
             RateLimiter::clear($this->throttleKey());
 
-            return;
+            return $localUser;
         }
 
         if ($apiReachable && ($localUser?->mod_username !== null)) {
@@ -106,10 +110,9 @@ class LoginRequest extends FormRequest
         // mod-side account exists at all for a candidate this app already has
         // locally (e.g. a Discord-OAuth-only account, which never has a
         // mod_username) — fall back to the locally-cached credential copy.
-        if (! $localUser || ! Auth::attempt(
-            ['id' => $localUser->id, 'password' => $password],
-            $remember,
-        )) {
+        $credentials = ['id' => $localUser?->id, 'password' => $password];
+
+        if (! $localUser || ! Auth::validate($credentials)) {
             RateLimiter::hit($this->throttleKey());
 
             throw ValidationException::withMessages([
@@ -117,7 +120,20 @@ class LoginRequest extends FormRequest
             ]);
         }
 
+        // Auth::attempt() used to do this as a side effect; validate() does not.
+        Auth::getProvider()->rehashPasswordIfRequired($localUser, $credentials);
+
         RateLimiter::clear($this->throttleKey());
+
+        return $localUser;
+    }
+
+    /**
+     * Whether the visitor ticked "Remember me".
+     */
+    public function shouldRemember(): bool
+    {
+        return $this->boolean('remember');
     }
 
     /**

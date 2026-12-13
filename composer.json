@@ -7,12 +7,14 @@
     "license": "MIT",
     "require": {
         "php": "^8.4",
+        "bacon/bacon-qr-code": "^3.1",
         "inertiajs/inertia-laravel": "^2.0",
         "laravel/framework": "^13.8",
         "laravel/reverb": "^1.11",
         "laravel/sanctum": "^4.0",
         "laravel/socialite": "^5.28",
         "laravel/tinker": "^3.0",
+        "pragmarx/google2fa": "^9.1",
         "ratchet/pawl": "^0.4.3",
         "socialiteproviders/discord": "^4.2",
         "tightenco/ziggy": "^2.0"

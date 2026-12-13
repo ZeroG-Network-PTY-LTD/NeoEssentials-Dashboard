@@ -50,7 +50,7 @@ class BackupsRouteTest extends TestCase
 
     public function test_admin_can_manage(): void
     {
-        $admin = User::factory()->admin()->create();
+        $admin = User::factory()->admin()->withTwoFactor()->create();
 
         $this->mock(MinecraftApiService::class, function ($mock) {
             $this->mockIndex($mock);

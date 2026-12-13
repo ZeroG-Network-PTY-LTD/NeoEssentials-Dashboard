@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Auth\TwoFactorAuthenticationController;
 use App\Http\Controllers\Concerns\InteractsWithMinecraftApi;
 use App\Http\Requests\ProfileUpdateRequest;
 use App\Services\MinecraftApiService;
+use App\Services\TwoFactorAuthentication;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -37,11 +39,27 @@ class ProfileController extends Controller
     /**
      * Display the user's profile form.
      */
-    public function edit(Request $request): Response
+    public function edit(Request $request, TwoFactorAuthentication $twoFactor): Response
     {
+        $user = $request->user();
+        $enabled = $user->hasEnabledTwoFactorAuthentication();
+        // Setup started but not confirmed yet: the only time the secret (as QR code and as
+        // the manual entry key) is ever sent to the browser.
+        $pending = ! $enabled && $user->two_factor_secret !== null;
+
         return Inertia::render('Profile/Edit', [
-            'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail,
+            'mustVerifyEmail' => $user instanceof MustVerifyEmail,
             'status' => session('status'),
+            'twoFactor' => [
+                'enabled' => $enabled,
+                'pending' => $pending,
+                'required' => $user->isAdmin(),
+                'qrCode' => $pending ? $twoFactor->qrCodeDataUri($user) : null,
+                'setupKey' => $pending ? $user->two_factor_secret : null,
+                // Present only on the one request right after codes were generated.
+                'recoveryCodes' => session(TwoFactorAuthenticationController::RECOVERY_CODES_FLASH),
+                'recoveryCodesRemaining' => $enabled ? $twoFactor->remainingRecoveryCodes($user) : null,
+            ],
         ]);
     }
 

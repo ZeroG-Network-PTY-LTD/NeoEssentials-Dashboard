@@ -38,7 +38,7 @@ class DiscordRouteTest extends TestCase
 
     public function test_admin_sees_auth_config_and_can_manage(): void
     {
-        $admin = User::factory()->admin()->create();
+        $admin = User::factory()->admin()->withTwoFactor()->create();
 
         $this->mock(MinecraftApiService::class, function ($mock) {
             $mock->shouldReceive('discordStatus')->once()->andReturn([

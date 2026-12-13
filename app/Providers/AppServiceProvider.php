@@ -3,10 +3,12 @@
 namespace App\Providers;
 
 use App\Models\User;
+use App\Services\InstallService;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
 use SocialiteProviders\Discord\DiscordExtendSocialite;
@@ -29,12 +31,49 @@ class AppServiceProvider extends ServiceProvider
     {
         Vite::prefetch(concurrency: 3);
 
+        $this->forceHttpsInProduction();
+
         $this->registerDashboardGates();
         $this->registerRateLimiters();
 
         // Socialite has no built-in Discord driver — socialiteproviders/discord registers
         // itself via this event, the standard wiring for every socialiteproviders/* package.
         Event::listen(SocialiteWasCalled::class, DiscordExtendSocialite::class.'@handle');
+    }
+
+    /**
+     * In production, when APP_URL is https, every generated URL (redirects,
+     * asset(), Vite tags, signed links) is forced to https even if the
+     * request reached PHP as plain http, e.g. behind a proxy that does not
+     * forward X-Forwarded-Proto. Local/testing environments are untouched so
+     * `php artisan serve` on http://localhost keeps working.
+     *
+     * Only once the app is installed (or the current request already arrived
+     * over https): an operator often runs the /install wizard over plain http
+     * before TLS exists, and forcing https then would send every wizard
+     * form and redirect to a URL that does not answer yet. Any failure while
+     * deciding (no database yet, unreadable storage) leaves the scheme alone
+     * instead of breaking boot.
+     */
+    private function forceHttpsInProduction(): void
+    {
+        try {
+            if (! $this->app->isProduction() || ! str_starts_with(strtolower((string) config('app.url')), 'https://')) {
+                return;
+            }
+
+            $requestIsSecure = $this->app->bound('request') && $this->app['request']->isSecure();
+
+            if ($requestIsSecure || $this->app->make(InstallService::class)->isInstalled()) {
+                URL::forceScheme('https');
+            }
+        } catch (\Throwable $e) {
+            // Reporting can fail this early too (e.g. unwritable log); never let it escape.
+            try {
+                report($e);
+            } catch (\Throwable) {
+            }
+        }
     }
 
     /**
@@ -46,6 +85,13 @@ class AppServiceProvider extends ServiceProvider
     private function registerRateLimiters(): void
     {
         RateLimiter::for('commands-run', fn ($request) => Limit::perMinute(20)->by($request->user()?->id));
+
+        // Profile page 2FA management (routes/auth.php). Separate named limiters so each
+        // action gets its own 6/minute budget per account; the throttle middleware prefixes
+        // the key with the limiter name, so the budgets never mix.
+        foreach (['two-factor-confirm', 'two-factor-recovery-codes', 'two-factor-disable'] as $name) {
+            RateLimiter::for($name, fn ($request) => Limit::perMinute(6)->by($request->user()?->id ?: $request->ip()));
+        }
     }
 
     /**

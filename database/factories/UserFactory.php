@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use PragmaRX\Google2FA\Google2FA;
 
 /**
  * @extends Factory<User>
@@ -55,6 +56,21 @@ class UserFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'role' => 'admin',
+        ]);
+    }
+
+    /**
+     * Has confirmed TOTP two-factor authentication. Required by EnsureTwoFactorEnabled for any
+     * admin to reach a /dashboard/* route, so admin tests hitting dashboard routes chain this.
+     * Recovery codes are left empty; tests that need them call
+     * TwoFactorAuthentication::replaceRecoveryCodes() to get known plaintext codes.
+     */
+    public function withTwoFactor(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'two_factor_secret' => (new Google2FA())->generateSecretKey(32),
+            'two_factor_recovery_codes' => [],
+            'two_factor_confirmed_at' => now(),
         ]);
     }
 

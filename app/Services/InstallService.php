@@ -148,6 +148,58 @@ class InstallService
 
     // --- .env writing (see App\Support\WritesEnvFile::writeEnv()) ---------
 
+    /**
+     * Hardened settings written into .env alongside the App URL/database on
+     * the wizard's Environment step, so a real install never keeps the
+     * local-dev values from .env.example (APP_DEBUG=true would leak stack
+     * traces, env values and SQL to any visitor). The installer package
+     * already bundles APP_ENV/APP_DEBUG like this, but writing them again
+     * here also covers an .env that was recreated from .env.example or
+     * edited by hand. The session cookie is marked Secure only when the App
+     * URL is https: a Secure cookie on a plain-http site is never sent back,
+     * which would make logging in impossible.
+     *
+     * A local development URL (localhost, 127.0.0.1, ::1, *.localhost,
+     * *.test) is left alone apart from the always-safe cookie flags: forcing
+     * APP_ENV=production/APP_DEBUG=false there would break a fresh clone
+     * being set up for development, and nobody else can reach those hosts.
+     *
+     * @return array<string, string>
+     */
+    public function productionEnv(string $appUrl): array
+    {
+        $values = [
+            'SESSION_HTTP_ONLY' => 'true',
+            'SESSION_SAME_SITE' => 'lax',
+        ];
+
+        if ($this->isLocalDevelopmentUrl($appUrl)) {
+            return $values;
+        }
+
+        $https = strtolower((string) parse_url($appUrl, PHP_URL_SCHEME)) === 'https';
+
+        return [
+            'APP_ENV' => 'production',
+            'APP_DEBUG' => 'false',
+            'SESSION_SECURE_COOKIE' => $https ? 'true' : 'false',
+        ] + $values;
+    }
+
+    /** True for URLs that can only ever point at the developer's own machine. */
+    public function isLocalDevelopmentUrl(string $appUrl): bool
+    {
+        $host = strtolower(trim((string) parse_url($appUrl, PHP_URL_HOST), '[]'));
+
+        if ($host === '') {
+            return false;
+        }
+
+        return in_array($host, ['localhost', '127.0.0.1', '::1'], true)
+            || str_ends_with($host, '.localhost')
+            || str_ends_with($host, '.test');
+    }
+
     // --- Migrations ----------------------------------------------------
 
     public function runMigrations(): array

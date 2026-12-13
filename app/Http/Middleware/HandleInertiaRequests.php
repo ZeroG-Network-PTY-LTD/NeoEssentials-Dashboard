@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\User;
 use App\Services\MinecraftApiService;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
@@ -33,7 +34,7 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'auth' => [
-                'user' => $request->user(),
+                'user' => $this->sharedUser($request->user()),
             ],
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),
@@ -94,6 +95,34 @@ class HandleInertiaRequests extends Middleware
                     return null;
                 }
             },
+        ];
+    }
+
+    /**
+     * The exact set of User fields the frontend reads (keep in sync with the
+     * User interface in resources/js/types/index.d.ts). This is an explicit
+     * allow-list on purpose: serializing the whole model would ship every new
+     * column to the browser on every page unless someone remembered to add it
+     * to #[Hidden], and this repo (and its JS bundle) is public.
+     *
+     * @return array<string, mixed>|null
+     */
+    protected function sharedUser(?User $user): ?array
+    {
+        if ($user === null) {
+            return null;
+        }
+
+        return [
+            'id' => $user->id,
+            'name' => $user->name,
+            'email' => $user->email,
+            'email_verified_at' => $user->email_verified_at?->toJSON(),
+            'role' => $user->role,
+            'discord_id' => $user->discord_id,
+            'mc_uuid' => $user->mc_uuid,
+            'mc_username' => $user->mc_username,
+            'permissions' => $user->permissions,
         ];
     }
 }

@@ -8,7 +8,11 @@ use Illuminate\Support\Facades\Route;
 // forces every other route through here until storage/installed.lock
 // exists; access itself is gated by pasting a working mod API key instead
 // (see InstallController::apiKeyConnect()).
-Route::prefix('install')->name('install.')->group(function () {
+//
+// 'install.locked' (App\Http\Middleware\BlockInstallWhenInstalled) covers the
+// whole group so every step, current and future, is shut once installed:
+// GET/HEAD redirect to '/', any other method returns 404.
+Route::prefix('install')->name('install.')->middleware('install.locked')->group(function () {
     Route::get('/', [InstallController::class, 'index'])->name('index');
     Route::post('/api-key', [InstallController::class, 'apiKeyConnect'])->name('api-key');
 

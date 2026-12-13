@@ -50,9 +50,9 @@ function FlashToast() {
   );
 }
 
-type NavItem = { label: string; href: string; code: string; icon: LucideIcon };
+type NavItem = { label: string; href: string; icon: LucideIcon };
 
-// Monochrome line icon beside each nav code (stroke follows the link colour).
+// Monochrome line icon beside each nav label (stroke follows the link colour).
 const NavIcon = ({ icon: Icon }: { icon: LucideIcon }) => <Icon className="navrail-icon" size={16} strokeWidth={1.75} aria-hidden="true" />;
 
 export default function DashboardLayout({ children }: PropsWithChildren) {
@@ -85,46 +85,46 @@ export default function DashboardLayout({ children }: PropsWithChildren) {
   const isLinked = isAdmin || (!!user.mc_uuid && !!user.discord_id);
 
   const nav: NavItem[] = !isLinked ? [] : [
-    { label: 'Overview', href: route('dashboard'), code: 'OVW', icon: LayoutGrid },
-    { label: 'Players', href: route('dashboard.players.index'), code: 'PLR', icon: Users },
-    { label: 'Economy', href: route('dashboard.economy.index'), code: 'ECO', icon: Coins },
-    { label: 'Warps', href: route('dashboard.warps.index'), code: 'WRP', icon: MapPin },
-    { label: 'Kits', href: route('dashboard.kits.index'), code: 'KIT', icon: Package },
-    { label: 'Holograms', href: route('dashboard.holograms.index'), code: 'HLG', icon: Sparkles },
-    { label: 'Discord', href: route('dashboard.discord.index'), code: 'DSC', icon: MessageCircle },
+    { label: 'Overview', href: route('dashboard'), icon: LayoutGrid },
+    { label: 'Players', href: route('dashboard.players.index'), icon: Users },
+    { label: 'Economy', href: route('dashboard.economy.index'), icon: Coins },
+    { label: 'Warps', href: route('dashboard.warps.index'), icon: MapPin },
+    { label: 'Kits', href: route('dashboard.kits.index'), icon: Package },
+    { label: 'Holograms', href: route('dashboard.holograms.index'), icon: Sparkles },
+    { label: 'Discord', href: route('dashboard.discord.index'), icon: MessageCircle },
     // Hidden when the mod is deferring to an external permission plugin (LuckPerms, FTB
     // Ranks, ...): this dashboard's internal group/user editor would have nothing to manage
     // and would just clash with whatever the external plugin is actually doing.
-    ...(permissionsUsingExternal ? [] : [{ label: 'Permissions', href: route('dashboard.permissions.index'), code: 'PRM', icon: ShieldCheck }]),
-    { label: 'Backups', href: route('dashboard.backups.index'), code: 'BAK', icon: DatabaseBackup },
-    { label: 'Commands', href: route('dashboard.commands.index'), code: 'CMD', icon: Terminal },
-    { label: 'Logs', href: route('dashboard.logs.index'), code: 'LOG', icon: ScrollText },
+    ...(permissionsUsingExternal ? [] : [{ label: 'Permissions', href: route('dashboard.permissions.index'), icon: ShieldCheck }]),
+    { label: 'Backups', href: route('dashboard.backups.index'), icon: DatabaseBackup },
+    { label: 'Commands', href: route('dashboard.commands.index'), icon: Terminal },
+    { label: 'Logs', href: route('dashboard.logs.index'), icon: ScrollText },
     // Filing a report is open to everyone (matches the in-game /report command, whose
     // permission node is granted to every player by default). Reviewing the queue is
     // staff-only, same as /reports and /reviewreport in-game: separate nav item below.
-    { label: 'Report', href: route('dashboard.reports.create'), code: 'RPT', icon: Send },
+    { label: 'Report', href: route('dashboard.reports.create'), icon: Send },
     // Reviewing player reports requires the mod's admin session (ModerationEndpoint):
     // same admin-only gate as Users/Updates/Configuration below, hidden rather than 403ing.
-    ...(isAdmin || can('moderation') ? [{ label: 'Reports', href: route('dashboard.reports.index'), code: 'RVW', icon: Flag }] : []),
+    ...(isAdmin || can('moderation') ? [{ label: 'Reports', href: route('dashboard.reports.index'), icon: Flag }] : []),
     // IP-level bans/mutes are admin-only: broader/more severe than per-player
     // moderation (affects anyone sharing that address), same gate as Reports.
-    ...(isAdmin || can('moderation') ? [{ label: 'IP Bans', href: route('dashboard.ip-bans.index'), code: 'IPB', icon: Ban }] : []),
+    ...(isAdmin || can('moderation') ? [{ label: 'IP Bans', href: route('dashboard.ip-bans.index'), icon: Ban }] : []),
     // Jail cell management (create/remove by coordinates): admin-only, matching the
     // in-game /setjail permission node. Jailing/unjailing a specific PLAYER into an
     // existing cell stays on the player profile panel, not here.
-    ...(isAdmin || can('moderation') ? [{ label: 'Jails', href: route('dashboard.jails.index'), code: 'JAL', icon: Lock }] : []),
+    ...(isAdmin || can('moderation') ? [{ label: 'Jails', href: route('dashboard.jails.index'), icon: Lock }] : []),
     // Mod dashboard account management is admin-only (mirrors the mod's own
     // UserManagementEndpoint): hide the link entirely for moderators rather
     // than showing a dead end that 403s. CUSTOM-style group-permission grants
     // (webDashboard.groupPermissions) can also unlock this, same as every other
     // gate in this list that now reads `isAdmin || can('<tab>')`.
-    ...(isAdmin || can('users') ? [{ label: 'Users', href: route('dashboard.users.index'), code: 'USR', icon: UserCog }] : []),
+    ...(isAdmin || can('users') ? [{ label: 'Users', href: route('dashboard.users.index'), icon: UserCog }] : []),
     // Self-update is entirely admin-gated server-side (can:updates.manage):
     // hide the link for moderators too rather than showing a dead end.
-    ...(isAdmin ? [{ label: 'Updates', href: route('dashboard.updates.index'), code: 'UPD', icon: RefreshCw }] : []),
+    ...(isAdmin ? [{ label: 'Updates', href: route('dashboard.updates.index'), icon: RefreshCw }] : []),
     // Discord OAuth app / MC API / account sync: same admin-only gate
     // (can:configuration.manage) as Users and Updates above.
-    ...(isAdmin ? [{ label: 'Configuration', href: route('dashboard.configuration.index'), code: 'CFG', icon: Settings }] : []),
+    ...(isAdmin ? [{ label: 'Configuration', href: route('dashboard.configuration.index'), icon: Settings }] : []),
   ];
 
   const isActive = (href: string) => url.startsWith(new URL(href, window.location.origin).pathname);
@@ -157,12 +157,10 @@ export default function DashboardLayout({ children }: PropsWithChildren) {
     <>
       <Link href={route('lookup')} className={linkClass}>
         <NavIcon icon={Search} />
-        <span className="navrail-code" aria-hidden="true">LKP</span>
         <span>Player lookup</span>
       </Link>
       <Link href="/" className={linkClass}>
         <NavIcon icon={ArrowLeft} />
-        <span className="navrail-code" aria-hidden="true">←</span>
         <span>Back to site</span>
       </Link>
     </>
@@ -192,12 +190,11 @@ export default function DashboardLayout({ children }: PropsWithChildren) {
     <nav aria-label="Dashboard">
       {serverLine && <p className="readout border-b border-rule px-4 py-3 text-ink-2">{serverLine}</p>}
       <div className="rows">
-        {nav.map(({ label, href, code, icon }) => {
+        {nav.map(({ label, href, icon }) => {
           const active = isActive(href);
           return (
             <Link key={label} href={href} className="row navrail-row" aria-current={active ? 'page' : undefined}>
               <NavIcon icon={icon} />
-                      <span className="navrail-code" aria-hidden="true">{code}</span>
               <span>{label}</span>
             </Link>
           );
@@ -236,12 +233,11 @@ export default function DashboardLayout({ children }: PropsWithChildren) {
           <aside className="hidden lg:block">
             <nav aria-label="Dashboard" className="navrail">
               <div className="navrail-group">
-                {nav.map(({ label, href, code, icon }) => {
+                {nav.map(({ label, href, icon }) => {
                   const active = isActive(href);
                   return (
                     <Link key={label} href={href} className="navrail-link" aria-current={active ? 'page' : undefined}>
                       <NavIcon icon={icon} />
-                      <span className="navrail-code" aria-hidden="true">{code}</span>
                       <span>{label}</span>
                     </Link>
                   );

@@ -1,30 +1,42 @@
 import { PropsWithChildren } from 'react';
 
-const VARIANTS = {
-    cyan: 'text-[var(--mc-cyan-400)] bg-[var(--mc-cyan-50)]',
-    purple: 'text-[var(--mc-purple-400)] bg-[var(--mc-purple-50)]',
-    moss: 'text-[var(--mc-moss-400)] bg-[var(--mc-moss-50)]',
-    ember: 'text-[var(--mc-ember-400)] bg-[var(--mc-ember-50)]',
-    neutral: 'text-[var(--mc-text-secondary)] bg-[var(--mc-bg-surface-raised)]',
+/**
+ * Ground Station phase chip (square corners, mono uppercase). Kept for existing call
+ * sites; the old colour variants map onto tones:
+ *   moss -> ok, ember -> down (danger), cyan -> info, purple -> violet, neutral -> neutral.
+ * `dot` draws a square lamp (static, no ping) before the label.
+ *
+ * Prefer passing `status` (a data-status value: online, banned, pending, join, ...) so the
+ * chip uses the domain colour and lamp shape, or use <Phase> from '@/Components/Station'.
+ */
+const TONE = {
+    cyan: 'info',
+    purple: 'violet',
+    moss: 'ok',
+    ember: 'down',
+    neutral: 'neutral',
 } as const;
 
 export default function Badge({
     variant = 'neutral',
     dot = false,
+    status,
     className = '',
     children,
 }: PropsWithChildren<{
-    variant?: keyof typeof VARIANTS;
+    variant?: keyof typeof TONE;
     dot?: boolean;
+    /** Domain state; overrides `variant` for the colour. */
+    status?: string;
     className?: string;
 }>) {
     return (
         <span
-            className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium ${VARIANTS[variant]} ${className}`}
+            data-status={status}
+            data-tone={status ? undefined : TONE[variant]}
+            className={`phase phase--compact ${dot ? '' : 'phase--bare'} ${className}`}
         >
-            {dot && (
-                <span className="pulse-dot relative h-1.5 w-1.5 shrink-0 rounded-full bg-current" />
-            )}
+            {dot && <span className="lamp" aria-hidden="true" />}
             {children}
         </span>
     );

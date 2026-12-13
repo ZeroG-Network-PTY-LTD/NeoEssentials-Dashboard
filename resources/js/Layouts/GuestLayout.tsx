@@ -1,35 +1,36 @@
-import { Link, usePage } from '@inertiajs/react';
+import { usePage } from '@inertiajs/react';
 import { PropsWithChildren } from 'react';
 import type { PageProps } from '@/types';
+import { SiteHeader, SkipLink, RulerFooter } from '@/Components/Station/Shell';
+import { Instrument } from '@/Components/Station/Instrument';
+import { Notice } from '@/Components/Station/Notice';
 
-export default function Guest({ children }: PropsWithChildren) {
+/**
+ * Auth shell (log in, register, password reset, 2FA, verify email): the site header,
+ * then a 440px column offset left of centre holding one operated panel. `label` is the
+ * mono code cut into the panel border ("SIGN IN", "REGISTER", "RESET").
+ */
+export default function Guest({ children, label = 'ACCESS' }: PropsWithChildren<{ label?: string }>) {
     const { props } = usePage<PageProps>();
 
     return (
-        <div className="flex min-h-screen flex-col items-center justify-center px-4 py-10">
-            <Link
-                href="/"
-                className="flex items-center gap-2 text-[var(--mc-text-primary)] transition hover:text-[var(--mc-cyan-500)]"
-            >
-                <img src="/images/logo.png" alt="" className="h-8 w-8 object-contain" />
-                <span className="font-display text-lg font-semibold tracking-tight">
-                    ZeroG Network
-                </span>
-            </Link>
+        <div className="station-shell">
+            <SkipLink />
+            <SiteHeader brandHref="/" brandLabel="NeoEssentials home" />
 
-            {props.flash?.success && (
-                <div className="mt-8 w-full rounded-[var(--radius-lg)] border border-[var(--mc-moss-400,var(--mc-moss-500))] bg-[var(--mc-moss-50)] px-4 py-3 text-[13px] text-[var(--mc-moss-500)] sm:max-w-md">
-                    {props.flash.success}
+            <main id="main" className="wrap flex-1 pt-10 sm:pt-14">
+                <div className="w-full max-w-[440px] sm:ml-[max(0px,calc(50%_-_400px))]">
+                    {props.flash?.success && (
+                        <div role="status" className="mb-6">
+                            <Notice tone="ok">{props.flash.success}</Notice>
+                        </div>
+                    )}
+
+                    <Instrument label={label}>{children}</Instrument>
                 </div>
-            )}
+            </main>
 
-            <div className={`dash-card w-full overflow-hidden px-6 py-8 shadow-2xl shadow-black/40 sm:max-w-md ${props.flash?.success ? 'mt-4' : 'mt-8'}`}>
-                {children}
-            </div>
-
-            <p className="mt-6 text-[13px] text-[var(--mc-text-muted)]">
-                Powered by NeoEssentials
-            </p>
+            <RulerFooter note="Powered by NeoEssentials" />
         </div>
     );
 }

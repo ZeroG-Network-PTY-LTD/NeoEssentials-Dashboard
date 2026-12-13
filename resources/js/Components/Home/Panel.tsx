@@ -1,14 +1,9 @@
 import { PropsWithChildren } from 'react';
 
-export default function Panel({
-    className = '',
-    children,
-}: PropsWithChildren<{ className?: string }>) {
-    return (
-        <div
-            className={`flex h-full flex-col rounded-3xl border-2 border-[var(--mc-border)] bg-[var(--mc-bg-surface)] p-6 ${className}`}
-        >
-            {children}
-        </div>
-    );
+/**
+ * Landing-page column: content between rules (a --rule-strong top line), full height so
+ * a row of panels keeps its CTAs aligned at the bottom. Not a card. Props unchanged.
+ */
+export default function Panel({ className = '', children }: PropsWithChildren<{ className?: string }>) {
+    return <div className={`flex h-full flex-col border-t border-rule-strong pt-5 ${className}`}>{children}</div>;
 }

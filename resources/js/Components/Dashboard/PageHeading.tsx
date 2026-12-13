@@ -1,44 +1,45 @@
 import { LucideIcon } from 'lucide-react';
 import { ReactNode } from 'react';
+import ChartBand from '@/Components/Station/ChartBand';
 
+/**
+ * Page header as a Ground Station chart band. Kept for existing call sites; renders
+ * <ChartBand> with the tool-page title size.
+ *
+ * - `count` becomes a mono readout on the right: "42 TOTAL" (rename with `countLabel`).
+ * - `kicker` is optional mono machine data above the title ("MODERATION · RPT").
+ * - `icon` is accepted for compatibility and not drawn (no decorative icons).
+ * - `action` sits on the right, after the count readout.
+ * Must be the first element a page renders inside its layout.
+ */
 export default function PageHeading({
     title,
-    icon: Icon,
+    icon: _icon,
     count,
+    countLabel = 'TOTAL',
+    kicker,
     subtitle,
     action,
 }: {
     title: string;
     icon?: LucideIcon;
     count?: number;
-    subtitle?: string;
+    countLabel?: string;
+    kicker?: ReactNode;
+    subtitle?: ReactNode;
     action?: ReactNode;
 }) {
-    return (
-        <div className="mb-6 flex items-start justify-between gap-4">
-            <div className="flex items-center gap-3">
-                {Icon && (
-                    <span className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-gradient-to-br from-[var(--mc-cyan-50)] to-[var(--mc-purple-50)] text-[var(--mc-cyan-400)]">
-                        <Icon size={17} strokeWidth={2} />
-                    </span>
+    const aside =
+        count !== undefined || action ? (
+            <>
+                {count !== undefined && (
+                    <p className="readout text-ink-2">
+                        <span className="text-ink">{count}</span> {countLabel}
+                    </p>
                 )}
-                <div>
-                    <h1 className="font-display text-[20px] font-semibold leading-tight">
-                        {title}
-                        {count !== undefined && (
-                            <span className="ml-2 font-data text-[15px] font-normal text-[var(--mc-text-muted)]">
-                                ({count})
-                            </span>
-                        )}
-                    </h1>
-                    {subtitle && (
-                        <p className="mt-0.5 text-[12.5px] text-[var(--mc-text-secondary)]">
-                            {subtitle}
-                        </p>
-                    )}
-                </div>
-            </div>
-            {action}
-        </div>
-    );
+                {action}
+            </>
+        ) : undefined;
+
+    return <ChartBand title={title} kicker={kicker} subtitle={subtitle} aside={aside} />;
 }

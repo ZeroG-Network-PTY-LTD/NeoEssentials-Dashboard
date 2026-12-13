@@ -1,5 +1,669 @@
+/*
+ * NeoEssentials Dashboard: ZeroG "Ground Station" stylesheet entry.
+ *
+ * Order matters:
+ *  1. Tailwind base / components / utilities.
+ *  2. theme.css: the Ground Station tokens + core classes, copied verbatim from the
+ *     design system (references/tokens.css, spec v1.1). Its @layer base / @layer
+ *     components blocks are hoisted by Tailwind into the base and components slots
+ *     above, so utilities still override components. Its unlayered tail (tokens,
+ *     starfield, keyframes, forced colours, print) lands after the utilities, which
+ *     is what lets the print and forced-colours overrides win.
+ *  3. NeoEssentials additions below: Minecraft domain status tokens, dashboard shell
+ *     pieces (nav rail, toast, dialog, frames, meter), Tailwind forms-plugin
+ *     neutralising, and the deprecated aliases for the pre-Ground-Station theme.
+ *
+ * Do not edit theme.css by hand: re-copy it from the design system when the spec moves.
+ * Write Ground Station class names literally in markup (no `lamp--${tone}` string
+ * building): Tailwind only keeps component classes it can find in the source.
+ */
+@import 'tailwindcss/base';
+@import 'tailwindcss/components';
+@import 'tailwindcss/utilities';
 @import './theme.css';
 
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+/* ====================================================================== */
+/* Minecraft domain status tokens (all three theme blocks + print)         */
+/* ====================================================================== */
+/*
+ * data-status values used by <Phase status="..."> and status rows/board rows:
+ *   presence:   online ONL, offline OFF, afk AFK
+ *   moderation: banned BAN, muted MUT, jailed JAL, warned WRN, kicked KCK, lifted LFT
+ *   reports:    pending PND, reviewed REV, dismissed DSM
+ *   activity:   join JON, leave LVE, command CMD, chat CHT, death DTH
+ * Light values are the deep variants that hold AA on chart paper.
+ */
+:root,
+:root[data-theme="dark"] {
+  --st-online: #5be49b;
+  --st-offline: #7c8a99;
+  --st-afk: #ffd15c;
+  --st-banned: #ff5c5c;
+  --st-muted: #b39dff;
+  --st-jailed: #ff9f5a;
+  --st-warned: #ffd15c;
+  --st-kicked: #5aa9ff;
+  --st-lifted: #7c8a99;
+  --st-pending: #ff6b8a;
+  --st-reviewed: #5be49b;
+  --st-dismissed: #7c8a99;
+  --st-join: #5be49b;
+  --st-leave: #7c8a99;
+  --st-command: #5aa9ff;
+  --st-chat: #c9d4e0;
+  --st-death: #ff5c5c;
+}
+:root[data-theme="light"] {
+  --st-online: #13703a;
+  --st-offline: #565d69;
+  --st-afk: #8a5a00;
+  --st-banned: #b42318;
+  --st-muted: #6246c9;
+  --st-jailed: #a34400;
+  --st-warned: #8a5a00;
+  --st-kicked: #1d5fbf;
+  --st-lifted: #565d69;
+  --st-pending: #b8203f;
+  --st-reviewed: #13703a;
+  --st-dismissed: #565d69;
+  --st-join: #13703a;
+  --st-leave: #565d69;
+  --st-command: #1d5fbf;
+  --st-chat: #475569;
+  --st-death: #b42318;
+}
+/* No-JS fallback: follow the OS when no data-theme was set. */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    --st-online: #13703a;
+    --st-offline: #565d69;
+    --st-afk: #8a5a00;
+    --st-banned: #b42318;
+    --st-muted: #6246c9;
+    --st-jailed: #a34400;
+    --st-warned: #8a5a00;
+    --st-kicked: #1d5fbf;
+    --st-lifted: #565d69;
+    --st-pending: #b8203f;
+    --st-reviewed: #13703a;
+    --st-dismissed: #565d69;
+    --st-join: #13703a;
+    --st-leave: #565d69;
+    --st-command: #1d5fbf;
+    --st-chat: #475569;
+    --st-death: #b42318;
+  }
+}
+@media print {
+  html:root:is([data-theme], :not([data-theme])) {
+    --st-online: #13703a;
+    --st-offline: #565d69;
+    --st-afk: #8a5a00;
+    --st-banned: #b42318;
+    --st-muted: #6246c9;
+    --st-jailed: #a34400;
+    --st-warned: #8a5a00;
+    --st-kicked: #1d5fbf;
+    --st-lifted: #565d69;
+    --st-pending: #b8203f;
+    --st-reviewed: #13703a;
+    --st-dismissed: #565d69;
+    --st-join: #13703a;
+    --st-leave: #565d69;
+    --st-command: #1d5fbf;
+    --st-chat: #475569;
+    --st-death: #b42318;
+  }
+}
+
+/* ====================================================================== */
+/* Deprecated aliases: the old "control room" variables, mapped onto       */
+/* Ground Station tokens so pages that are not restyled yet keep reading.  */
+/* Remove a page's use of these when you restyle it.                       */
+/* ====================================================================== */
+:root {
+  --mc-bg-base: transparent; /* page roots: the sky (html carries --bg) shows through */
+  --mc-bg-surface: var(--panel);
+  --mc-bg-surface-raised: var(--panel-2);
+  --mc-border: var(--rule);
+  --mc-border-strong: var(--rule-strong);
+
+  --mc-text-primary: var(--ink);
+  --mc-text-secondary: var(--ink-2);
+  --mc-text-muted: var(--ink-2); /* --ink-3 is decorative only, never text */
+
+  --mc-cyan-50: color-mix(in srgb, var(--accent) 10%, var(--panel));
+  --mc-cyan-300: var(--accent-hover);
+  --mc-cyan-400: var(--link);
+  --mc-cyan-500: var(--accent);
+  --mc-cyan-600: var(--accent-press);
+
+  --mc-purple-50: color-mix(in srgb, var(--st-triaged) 10%, var(--panel));
+  --mc-purple-400: var(--st-triaged);
+  --mc-purple-500: var(--st-triaged);
+  --mc-purple-600: var(--st-triaged);
+
+  --mc-moss-50: color-mix(in srgb, var(--ok) 10%, var(--panel));
+  --mc-moss-400: var(--ok);
+  --mc-moss-500: var(--ok);
+  --mc-moss-600: var(--ok);
+
+  --mc-ember-50: color-mix(in srgb, var(--danger) 10%, var(--panel));
+  --mc-ember-400: var(--danger);
+  --mc-ember-500: var(--danger);
+  --mc-ember-600: var(--danger);
+
+  --font-display: var(--ff-display);
+  --font-body: var(--ff-text);
+  --font-data: var(--ff-mono);
+
+  --radius: var(--r);
+  --radius-sm: var(--r);
+  --radius-md: var(--r);
+  --radius-lg: var(--r);
+}
+
+/* ====================================================================== */
+/* Base: neutralise @tailwindcss/forms so raw inputs follow the system      */
+/* ====================================================================== */
+@layer base {
+  :is([type='text'], input:where(:not([type])), [type='email'], [type='url'], [type='password'],
+    [type='number'], [type='date'], [type='datetime-local'], [type='month'], [type='search'],
+    [type='tel'], [type='time'], [type='week'], [multiple], textarea, select) {
+    background-color: var(--bg-deep);
+    border-color: var(--rule-strong);
+    border-radius: var(--r);
+    color: var(--ink);
+  }
+  :is(input, textarea)::placeholder {
+    color: var(--ink-2);
+    opacity: 1;
+  }
+  /* The plugin draws focus with a blue box-shadow ring. Ground Station draws it with
+     the --ring outline and an accent border, and never with a shadow. */
+  :is([type='text'], input:where(:not([type])), [type='email'], [type='url'], [type='password'],
+    [type='number'], [type='date'], [type='datetime-local'], [type='month'], [type='search'],
+    [type='tel'], [type='time'], [type='week'], [multiple], textarea, select,
+    [type='checkbox'], [type='radio']):focus {
+    --tw-ring-offset-shadow: 0 0 #0000;
+    --tw-ring-shadow: 0 0 #0000;
+    box-shadow: none;
+    border-color: var(--accent);
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  /* Native checkboxes and radios, tinted with the accent (the browser picks a readable
+     tick colour in both themes). */
+  :is([type='checkbox'], [type='radio']) {
+    appearance: auto;
+    -webkit-appearance: auto;
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    accent-color: var(--accent);
+    background: none;
+    border: 0;
+  }
+  :is([type='checkbox'], [type='radio']):focus:not(:focus-visible) {
+    outline: none;
+  }
+}
+
+/* ====================================================================== */
+/* Components: NeoEssentials dashboard additions                           */
+/* ====================================================================== */
+@layer components {
+  /* ---------- Domain status: data-status -> --st ---------- */
+  [data-status="online"] { --st: var(--st-online); }
+  [data-status="offline"] { --st: var(--st-offline); }
+  [data-status="afk"] { --st: var(--st-afk); }
+  [data-status="banned"] { --st: var(--st-banned); }
+  [data-status="muted"] { --st: var(--st-muted); }
+  [data-status="jailed"] { --st: var(--st-jailed); }
+  [data-status="warned"] { --st: var(--st-warned); }
+  [data-status="kicked"] { --st: var(--st-kicked); }
+  [data-status="lifted"] { --st: var(--st-lifted); }
+  [data-status="pending"] { --st: var(--st-pending); }
+  [data-status="reviewed"] { --st: var(--st-reviewed); }
+  [data-status="dismissed"] { --st: var(--st-dismissed); }
+  [data-status="join"] { --st: var(--st-join); }
+  [data-status="leave"] { --st: var(--st-leave); }
+  [data-status="command"] { --st: var(--st-command); }
+  [data-status="chat"] { --st: var(--st-chat); }
+  [data-status="death"] { --st: var(--st-death); }
+
+  /* Lamp shapes, so state is never colour-only:
+     offline = hollow, afk = half, pending = hollow + 3 blinks (needs staff),
+     lifted / dismissed = slashed (like closed), reviewed = tick (rendered by <Phase>). */
+  [data-status="offline"] .lamp {
+    background: transparent;
+    box-shadow: inset 0 0 0 1.5px currentColor;
+  }
+  [data-status="afk"] .lamp {
+    background: linear-gradient(90deg, currentColor 50%, transparent 50%);
+    box-shadow: inset 0 0 0 1.5px currentColor;
+  }
+  [data-status="pending"] .lamp {
+    box-shadow: inset 0 0 0 1.5px currentColor;
+    animation: lamp-blink 1.2s steps(1, end) 3;
+  }
+  [data-status="lifted"] .lamp,
+  [data-status="dismissed"] .lamp {
+    background:
+      linear-gradient(135deg, transparent 45%, var(--bg) 45% 55%, transparent 55%),
+      currentColor;
+  }
+
+  /* Generic tones for chips that are not a domain state (legacy <Badge variant>). */
+  .phase[data-tone="ok"] { --st: var(--ok); }
+  .phase[data-tone="warn"] { --st: var(--warning); }
+  .phase[data-tone="down"] { --st: var(--danger); }
+  .phase[data-tone="info"] { --st: var(--st-progress); }
+  .phase[data-tone="violet"] { --st: var(--st-triaged); }
+  .phase[data-tone="accent"] { --st: var(--accent); }
+  .phase[data-tone="neutral"] { --st: var(--ink-2); }
+  /* A chip with no lamp (code only). */
+  .phase--bare {
+    padding: 0 8px;
+  }
+  .phase--compact.phase--bare {
+    padding: 0 6px;
+  }
+
+  /* Lamp + word readout ("ONLINE", "API OK"). */
+  .state-word {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    white-space: nowrap;
+  }
+  .state-word .code-micro {
+    color: var(--ink);
+  }
+
+  /* ---------- Shell ---------- */
+  .station-shell {
+    display: flex;
+    min-height: 100vh;
+    min-height: 100dvh;
+    flex-direction: column;
+  }
+  /* The header follows .wrap's width on dense (compact) pages. */
+  :root:has([data-density="compact"]) .site-header-inner,
+  :root:has([data-density="compact"]) .ruler-footer .wrap {
+    max-width: 1280px;
+  }
+  @media (min-width: 1024px) {
+    .site-header-inner {
+      padding-inline: var(--wrap-pad);
+    }
+  }
+  .skip-link:focus {
+    z-index: 60;
+  }
+  .header-readout {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--ff-mono);
+    font-variant-numeric: tabular-nums slashed-zero;
+    font-size: 12px;
+    color: var(--ink-2);
+    white-space: nowrap;
+    min-width: 0;
+  }
+  /* Small phones: keep the brand mark, drop the product half of the wordmark. */
+  @media (max-width: 419.98px) {
+    .wordmark--collapse span {
+      display: none;
+    }
+  }
+  /* Account chip in the header: framed head + name. */
+  .account-link {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 32px;
+    padding: 0 4px;
+    border-radius: var(--r);
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--ink-2);
+    transition: color 120ms;
+  }
+  .account-link::after {
+    content: "";
+    position: absolute;
+    inset: -6px 0;
+  }
+  .account-link:hover {
+    color: var(--ink);
+  }
+
+  /* ---------- Dashboard nav rail (>= 1024) ---------- */
+  .navrail {
+    position: sticky;
+    top: calc(var(--header-h) + 24px);
+    align-self: start;
+    max-height: calc(100vh - var(--header-h) - 48px);
+    max-height: calc(100dvh - var(--header-h) - 48px);
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  .navrail-group + .navrail-group {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--rule);
+  }
+  .navrail-link {
+    position: relative;
+    display: grid;
+    grid-template-columns: 3.5ch minmax(0, 1fr);
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 40px;
+    padding: 0 12px;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.25;
+    text-align: left;
+    color: var(--ink-2);
+    transition: color 120ms, background-color 120ms;
+  }
+  .navrail-link:hover {
+    color: var(--ink);
+    background: var(--panel-2);
+  }
+  .navrail-link:focus-visible {
+    outline-offset: -2px;
+  }
+  .navrail-link[aria-current="page"] {
+    color: var(--ink);
+    background: var(--panel-2);
+    box-shadow: inset 3px 0 0 var(--accent);
+  }
+  .navrail-code {
+    font-family: var(--ff-mono);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--ink-2);
+  }
+  .navrail-link[aria-current="page"] .navrail-code {
+    color: var(--accent);
+  }
+  /* The same items as rows inside the mobile menu sheet. */
+  .menu-sheet .navrail-row {
+    grid-template-columns: 3.5ch minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  /* ChartBand inside the dashboard content column (rail on the left at >= 1024):
+     bleed right to the wrap edge and 16px into the column gap on the left. */
+  @media (min-width: 1024px) {
+    .station-content > .chart-band {
+      margin-left: -16px;
+      margin-right: calc(-1 * var(--wrap-pad));
+      padding-left: 16px;
+    }
+  }
+
+  /* ---------- Boards inside a horizontal scroller ----------
+     .board-scroll is an overflow container, so it (not the viewport) is the sticky
+     reference for th. The spec's top: var(--header-h) would push the header row 56px
+     down over the first data rows; pin it to the scroller's own top instead. */
+  .board-scroll > .board th {
+    top: 0;
+  }
+
+  /* ---------- Toast (flash messages): a fixed, opaque notice ---------- */
+  .toast {
+    position: fixed;
+    top: calc(var(--header-h) + 12px);
+    right: 16px;
+    z-index: 50;
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    width: max-content;
+    max-width: min(440px, calc(100vw - 32px));
+    border: 1px solid var(--rule-strong);
+    border-left: 3px solid var(--c);
+    background: color-mix(in srgb, var(--c) 8%, var(--panel));
+  }
+  .toast-body {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  /* ---------- Dialog: opaque 2px panel over a flat scrim (no blur) ---------- */
+  .scrim {
+    position: fixed;
+    inset: 0;
+    background: color-mix(in srgb, var(--bg-deep) 88%, transparent);
+  }
+  .dialog {
+    position: relative;
+    background: var(--panel);
+    border: 1px solid var(--rule-strong);
+    border-radius: var(--r);
+    color: var(--ink);
+  }
+  .dialog-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 16px 20px 12px;
+    border-bottom: 1px solid var(--rule);
+  }
+  .dialog-body {
+    padding: 20px;
+  }
+  .dialog-foot {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 12px;
+    padding: 12px 20px 16px;
+    border-top: 1px solid var(--rule);
+  }
+
+  /* ---------- Switchbank built from radio labels (SegmentedTabs) ---------- */
+  .switchbank > :has(> input:checked) {
+    background: var(--ink);
+    color: var(--bg);
+    border-color: var(--ink);
+    z-index: 1;
+  }
+  .switchbank > :has(> input:focus-visible) {
+    z-index: 2;
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  .switchbank > label {
+    cursor: pointer;
+  }
+
+  /* ---------- Frames: square player heads and skin renders (never round) ---------- */
+  .head-frame {
+    display: inline-flex;
+    flex-shrink: 0;
+    padding: 2px;
+    border: 1px solid var(--rule-strong);
+    border-radius: var(--r);
+    background: var(--bg-deep);
+  }
+  .head-frame > img,
+  .head-frame > span {
+    display: block;
+    border-radius: 0;
+    image-rendering: pixelated;
+  }
+  .skin-frame {
+    position: relative;
+    display: inline-flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding: 12px;
+    border: 1px solid var(--rule-strong);
+    border-radius: var(--r);
+    background-color: var(--bg-deep);
+    background-image:
+      linear-gradient(var(--graticule-major) 1px, transparent 1px),
+      linear-gradient(90deg, var(--graticule-major) 1px, transparent 1px),
+      linear-gradient(var(--graticule) 1px, transparent 1px),
+      linear-gradient(90deg, var(--graticule) 1px, transparent 1px);
+    background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px;
+  }
+  .skin-frame img {
+    image-rendering: pixelated;
+  }
+  .skin-frame-label {
+    position: absolute;
+    top: -0.55em;
+    left: 10px;
+    padding: 0 6px;
+    background: var(--bg-deep);
+    color: var(--ink-2);
+    font-family: var(--ff-mono);
+    font-size: 0.6875rem;
+    line-height: 1;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+  }
+
+  /* ---------- Meter: a flat data bar (TPS, memory, quotas) ---------- */
+  .meter {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 6px;
+    background: var(--panel-2);
+    box-shadow: inset 0 0 0 1px var(--rule);
+  }
+  .meter > span {
+    display: block;
+    height: 100%;
+    max-width: 100%;
+    background: var(--st, var(--accent));
+  }
+  .meter[data-tone="ok"] { --st: var(--ok); }
+  .meter[data-tone="warn"] { --st: var(--warning); }
+  .meter[data-tone="down"] { --st: var(--danger); }
+  .meter[data-tone="off"] { --st: var(--rule-strong); }
+
+  /* ---------- Coordinates / UUIDs ---------- */
+  .coords {
+    font-family: var(--ff-mono);
+    font-variant-numeric: tabular-nums slashed-zero;
+    white-space: nowrap;
+  }
+  .coords-axis {
+    color: var(--ink-2);
+    margin-right: 0.35em;
+  }
+
+  /* ---------- Empty state ---------- */
+  .empty-state-text {
+    margin-top: 10px;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--ink-2);
+    max-width: 60ch;
+  }
+
+  /* ---------- Deprecated: old shared classes, kept flat until each page moves ---------- */
+  /* .dash-card: an opaque hairline panel. Prefer <Panel>, <Instrument> or .rows. */
+  .dash-card {
+    position: relative;
+    background: var(--panel);
+    border: 1px solid var(--rule);
+    border-radius: var(--r);
+  }
+  .dash-card-interactive {
+    transition: background-color 120ms, border-color 120ms;
+  }
+  .dash-card-interactive:hover {
+    background: var(--panel-2);
+    border-color: var(--rule-strong);
+    box-shadow: inset 3px 0 0 var(--accent);
+  }
+  /* .pulse-dot: no ping, square. Prefer <Lamp>. (Doubled class beats rounded-full.) */
+  .pulse-dot.pulse-dot {
+    border-radius: 0;
+  }
+  .pulse-dot::after {
+    content: none;
+  }
+}
+
+/* ---------- Inertia progress bar: flat accent line, no glowing peg ----------
+   Unlayered on purpose: Tailwind would drop a layered rule whose class (peg) never
+   appears in the source, and Inertia injects its own styles later in <head>. */
+html #nprogress .peg {
+  display: none;
+}
+
+/* ---------- Forced colours: redraw the additions' state drawings ---------- */
+@media (forced-colors: active) {
+  .navrail-link[aria-current="page"],
+  .dash-card-interactive:hover {
+    outline: 3px solid Highlight;
+    outline-offset: -3px;
+  }
+  .toast {
+    border-left-width: 4px;
+  }
+  .dialog,
+  .head-frame,
+  .skin-frame {
+    border-color: CanvasText;
+  }
+  [data-status="offline"] .lamp,
+  [data-status="pending"] .lamp {
+    forced-color-adjust: none;
+    background: Canvas;
+    box-shadow: inset 0 0 0 1.5px CanvasText;
+  }
+  [data-status="afk"] .lamp {
+    forced-color-adjust: none;
+    background: linear-gradient(90deg, CanvasText 50%, Canvas 50%);
+    box-shadow: inset 0 0 0 1.5px CanvasText;
+  }
+  [data-status="lifted"] .lamp,
+  [data-status="dismissed"] .lamp {
+    forced-color-adjust: none;
+    background:
+      linear-gradient(135deg, transparent 45%, Canvas 45% 55%, transparent 55%),
+      CanvasText;
+  }
+  .meter {
+    forced-color-adjust: none;
+    background: Canvas;
+    box-shadow: inset 0 0 0 1px CanvasText;
+  }
+  .meter > span {
+    background: CanvasText;
+  }
+  .switchbank > :has(> input:checked) {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+    border-color: Highlight;
+  }
+}
+
+/* ---------- Print: no toasts, dialogs or nav ---------- */
+@media print {
+  .toast,
+  .scrim,
+  .navrail,
+  .account-link,
+  .header-readout {
+    display: none !important;
+  }
+}

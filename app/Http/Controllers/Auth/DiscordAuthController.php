@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\MinecraftApiService;
+use App\Services\TwoFactorAuthentication;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
@@ -20,8 +22,10 @@ use Laravel\Socialite\Facades\Socialite;
  */
 class DiscordAuthController extends Controller
 {
-    public function __construct(private MinecraftApiService $mc)
-    {
+    public function __construct(
+        private MinecraftApiService $mc,
+        private TwoFactorAuthentication $twoFactor,
+    ) {
     }
 
     public function redirect(): RedirectResponse
@@ -67,7 +71,7 @@ class DiscordAuthController extends Controller
         return redirect()->route('profile.edit')->with('success', 'Discord account disconnected.');
     }
 
-    public function callback(): RedirectResponse
+    public function callback(Request $request): RedirectResponse
     {
         // Where to send the visitor back to on failure — the profile page for
         // an already-logged-in "connect" attempt, login for a guest "log in
@@ -83,11 +87,11 @@ class DiscordAuthController extends Controller
 
         return Auth::check()
             ? $this->handleConnect($discordUser->getId())
-            : $this->handleLogin($discordUser->getId());
+            : $this->handleLogin($request, $discordUser->getId());
     }
 
     /** Guest flow — log in as (or create) the account this Discord identity resolves to. */
-    private function handleLogin(string $discordId): RedirectResponse
+    private function handleLogin(Request $request, string $discordId): RedirectResponse
     {
         $user = User::where('discord_id', $discordId)->first();
 
@@ -117,6 +121,13 @@ class DiscordAuthController extends Controller
             ['discord_id' => $discordId],
             $this->resolveMinecraftLink($discordId),
         ))->save();
+
+        // Discord proves who the visitor is on Discord, not that they hold this account's
+        // second factor: an account with 2FA goes through the same challenge as a password
+        // login, and is not logged in until it passes.
+        if ($user->hasEnabledTwoFactorAuthentication()) {
+            return $this->twoFactor->startChallenge($request, $user, remember: true);
+        }
 
         Auth::login($user, remember: true);
 

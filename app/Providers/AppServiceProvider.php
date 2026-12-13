@@ -46,6 +46,13 @@ class AppServiceProvider extends ServiceProvider
     private function registerRateLimiters(): void
     {
         RateLimiter::for('commands-run', fn ($request) => Limit::perMinute(20)->by($request->user()?->id));
+
+        // Profile page 2FA management (routes/auth.php). Separate named limiters so each
+        // action gets its own 6/minute budget per account; the throttle middleware prefixes
+        // the key with the limiter name, so the budgets never mix.
+        foreach (['two-factor-confirm', 'two-factor-recovery-codes', 'two-factor-disable'] as $name) {
+            RateLimiter::for($name, fn ($request) => Limit::perMinute(6)->by($request->user()?->id ?: $request->ip()));
+        }
     }
 
     /**

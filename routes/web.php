@@ -51,7 +51,7 @@ Route::get('/lookup-suggest', [PublicLookupController::class, 'suggest'])->name(
 // read-only siblings (lookup/balance/permission-info) deliberately stayed at their
 // original dashboard.players.profile.* routes below — Economy.tsx and Players.tsx's
 // own preview features call those too, for any authenticated user, not just admins.
-Route::middleware(['auth', 'verified', 'can:players.profile.manage'])
+Route::middleware(['auth', 'verified', 'two-factor.required', 'can:players.profile.manage'])
     ->prefix('lookup/{username}')
     ->name('lookup.manage.')
     ->group(function () {
@@ -119,7 +119,7 @@ Route::middleware(['auth', 'verified', 'can:players.profile.manage'])
 
 // Shared lookups for the panel above (permission-group dropdown, jail-name dropdown) —
 // no {username}, so kept outside the prefix group but under the same gate.
-Route::middleware(['auth', 'verified', 'can:players.profile.manage'])->group(function () {
+Route::middleware(['auth', 'verified', 'two-factor.required', 'can:players.profile.manage'])->group(function () {
     Route::get('/lookup-groups', [PlayerProfileController::class, 'groups'])->name('lookup.manage.groups');
     Route::get('/lookup-jails', [PlayerProfileController::class, 'jails'])->name('lookup.manage.jails');
 });
@@ -140,7 +140,9 @@ Route::middleware('auth')->group(function () {
 // The `can:` gates below are defined in AppServiceProvider::registerDashboardGates() against this
 // app's own admin/moderator role (see App\Models\User) — not the mod's own
 // dashboard account roles, which are a separate thing managed under /users.
-Route::middleware(['auth', 'verified', 'account.linked'])->prefix('dashboard')->group(function () {
+// two-factor.required (EnsureTwoFactorEnabled) sends admins without confirmed 2FA to the
+// Profile page to set it up first; moderators are not forced.
+Route::middleware(['auth', 'verified', 'account.linked', 'two-factor.required'])->prefix('dashboard')->group(function () {
 
     // Named 'dashboard' (not 'dashboard.index') because AuthenticatedSessionController
     // redirects here via route('dashboard') after login — keep this name if you

@@ -11,7 +11,11 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
 #[Fillable(['name', 'email', 'password'])]
-#[Hidden(['password', 'remember_token'])]
+// The two_factor_* columns must never reach the browser (Inertia's shared auth.user
+// serializes this model): the secret and recovery codes are encrypted at rest on top
+// of being hidden here. Pages that need to know whether 2FA is on get a server-side
+// boolean instead, see hasEnabledTwoFactorAuthentication().
+#[Hidden(['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes', 'two_factor_confirmed_at'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
@@ -28,7 +32,21 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'permissions' => 'array',
+            'two_factor_secret' => 'encrypted',
+            // A list of SHA-256 hashes, not the plaintext codes, see TwoFactorAuthentication.
+            'two_factor_recovery_codes' => 'encrypted:array',
+            'two_factor_confirmed_at' => 'datetime',
         ];
+    }
+
+    /**
+     * True only once setup has been confirmed with a valid code. A secret alone (setup
+     * started but never confirmed) does not count: such an account logs in without a
+     * challenge, and admins in that state are still sent back to finish setup.
+     */
+    public function hasEnabledTwoFactorAuthentication(): bool
+    {
+        return $this->two_factor_secret !== null && $this->two_factor_confirmed_at !== null;
     }
 
     /**

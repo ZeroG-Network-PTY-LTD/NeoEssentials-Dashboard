@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
+use App\Services\TwoFactorAuthentication;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -27,9 +28,17 @@ class AuthenticatedSessionController extends Controller
     /**
      * Handle an incoming authentication request.
      */
-    public function store(LoginRequest $request): RedirectResponse
+    public function store(LoginRequest $request, TwoFactorAuthentication $twoFactor): RedirectResponse
     {
-        $request->authenticate();
+        $user = $request->authenticate();
+
+        // Correct password, but the account has 2FA: don't log in yet, the
+        // challenge page does that once the second factor checks out.
+        if ($user->hasEnabledTwoFactorAuthentication()) {
+            return $twoFactor->startChallenge($request, $user, $request->shouldRemember());
+        }
+
+        Auth::login($user, $request->shouldRemember());
 
         $request->session()->regenerate();
 

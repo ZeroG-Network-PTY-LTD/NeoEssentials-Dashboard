@@ -13,7 +13,7 @@ class ConsoleRouteTest extends TestCase
 
     public function test_admin_can_run_a_command(): void
     {
-        $admin = User::factory()->admin()->create();
+        $admin = User::factory()->admin()->withTwoFactor()->create();
 
         $this->mock(MinecraftApiService::class, function ($mock) {
             // Matches the mod's real shape: `output` is often an empty array
@@ -39,7 +39,7 @@ class ConsoleRouteTest extends TestCase
 
     public function test_chained_commands_are_rejected(): void
     {
-        $admin = User::factory()->admin()->create();
+        $admin = User::factory()->admin()->withTwoFactor()->create();
 
         $this->actingAs($admin)
             ->post(route('dashboard.commands.run'), ['command' => 'say hi; stop'])

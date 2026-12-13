@@ -22,7 +22,7 @@ class ModUsersRouteTest extends TestCase
 
     public function test_admin_can_view_mod_user_management(): void
     {
-        $admin = User::factory()->admin()->create();
+        $admin = User::factory()->admin()->withTwoFactor()->create();
 
         // Don't hit the real mod API in a unit/feature test — swap in a fake
         // that returns canned data, matching how MinecraftApiService's public

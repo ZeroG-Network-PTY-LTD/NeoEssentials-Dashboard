@@ -359,7 +359,7 @@
   .navrail-link {
     position: relative;
     display: grid;
-    grid-template-columns: 3.5ch minmax(0, 1fr);
+    grid-template-columns: 16px 3.5ch minmax(0, 1fr);
     align-items: center;
     gap: 10px;
     width: 100%;
@@ -391,12 +391,21 @@
     letter-spacing: 0.04em;
     color: var(--ink-2);
   }
+  .navrail-icon {
+    color: var(--ink-2);
+    flex: none;
+  }
+  .navrail-link:hover .navrail-icon,
+  .navrail-link[aria-current="page"] .navrail-icon,
+  .navrail-row[aria-current="page"] .navrail-icon {
+    color: var(--ink);
+  }
   .navrail-link[aria-current="page"] .navrail-code {
     color: var(--accent);
   }
   /* The same items as rows inside the mobile menu sheet. */
   .menu-sheet .navrail-row {
-    grid-template-columns: 3.5ch minmax(0, 1fr);
+    grid-template-columns: 16px 3.5ch minmax(0, 1fr);
     gap: 12px;
   }
 

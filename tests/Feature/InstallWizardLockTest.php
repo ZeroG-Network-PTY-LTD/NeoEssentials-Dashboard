@@ -142,6 +142,8 @@ class InstallWizardLockTest extends TestCase
             $mock->shouldReceive('checkRequirements')->once()->andReturn(['checks' => [], 'allPassed' => true]);
             $mock->shouldReceive('testDatabaseConnection')->once()
                 ->andReturn(['success' => true, 'message' => 'SQLite file ready.']);
+            $mock->shouldReceive('productionEnv')->once()->with('http://dash.example')
+                ->andReturn(['APP_ENV' => 'production', 'APP_DEBUG' => 'false']);
             $mock->shouldReceive('writeEnv')->once();
             $mock->shouldReceive('runMigrations')->once()->andReturn(['success' => true, 'log' => '']);
             $mock->shouldReceive('finish')->once();

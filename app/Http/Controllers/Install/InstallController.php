@@ -151,7 +151,7 @@ class InstallController extends Controller
         $env = [
             'APP_URL' => $data['appUrl'],
             'DB_CONNECTION' => $data['driver'],
-        ];
+        ] + $this->install->productionEnv($data['appUrl']);
 
         if ($data['driver'] === 'mysql') {
             $env += [

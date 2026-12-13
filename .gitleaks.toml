@@ -1,0 +1,23 @@
+# gitleaks configuration for NeoEssentials-Dashboard.
+# Starts from the upstream default rule set and only adds a narrow allowlist.
+# Keep the allowlist small: every entry must be a file known to hold
+# placeholder or fake values only. Do not allowlist whole directories: if a
+# test ever needs a value that looks like a real key, allowlist that exact
+# fake value with a regex instead.
+#
+# The secret-scan workflow always reads this file from the trusted branch
+# (the PR base, or the default branch for pushes), so a change to it only
+# takes effect once it is merged.
+
+title = "NeoEssentials-Dashboard gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Known-safe files containing placeholder or fake values only"
+paths = [
+  # Template for local setup. Holds empty or placeholder values, never real
+  # credentials. Real values live in the untracked .env file.
+  '''^\.env\.example$''',
+]

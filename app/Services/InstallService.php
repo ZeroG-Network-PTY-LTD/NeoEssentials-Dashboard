@@ -84,7 +84,7 @@ class InstallService
             $checks[] = [
                 'label' => "{$dir}/ writable",
                 'ok' => is_dir($path) && is_writable($path),
-                'detail' => is_dir($path) ? (is_writable($path) ? 'writable' : 'not writable — chmod 775') : 'missing',
+                'detail' => is_dir($path) ? (is_writable($path) ? 'writable' : 'not writable: chmod 775') : 'missing',
             ];
         }
 
@@ -105,7 +105,7 @@ class InstallService
             'ok' => (bool) config('app.key'),
             'detail' => config('app.key')
                 ? 'set'
-                : 'missing — re-extract the installer package, or run `php artisan key:generate` if you have shell access',
+                : 'missing: re-extract the installer package, or run `php artisan key:generate` if you have shell access',
         ];
 
         return [

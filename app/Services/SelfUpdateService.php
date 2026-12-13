@@ -138,7 +138,7 @@ class SelfUpdateService
             $status = $this->run(['git', 'status', '--porcelain', '--untracked-files=no'], $this->repoRoot);
             $log .= $status['log'];
             if (trim($status['output']) !== '') {
-                return ['success' => false, 'log' => $log."\nAborted: the repo checkout has uncommitted changes — resolve those manually before updating."];
+                return ['success' => false, 'log' => $log."\nAborted: the repo checkout has uncommitted changes: resolve those manually before updating."];
             }
 
             $fetch = $this->run(['git', 'fetch', 'origin', $branch], $this->repoRoot);
@@ -150,7 +150,7 @@ class SelfUpdateService
             $merge = $this->run(['git', 'merge', '--ff-only', "origin/{$branch}"], $this->repoRoot);
             $log .= $merge['log'];
             if (! $merge['success']) {
-                return ['success' => false, 'log' => $log."\nFast-forward failed — local history has diverged from origin/{$branch}. Resolve manually (this app never force-resets)."];
+                return ['success' => false, 'log' => $log."\nFast-forward failed: local history has diverged from origin/{$branch}. Resolve manually (this app never force-resets)."];
             }
 
             $rebuild = $this->runRebuildSteps();

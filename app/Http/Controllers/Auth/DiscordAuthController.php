@@ -62,7 +62,7 @@ class DiscordAuthController extends Controller
 
         if ($user->mod_username === null && $user->email === "{$user->discord_id}@discord.oauth") {
             return redirect()->route('profile.edit')->with('error',
-                'This account has no other way to log in yet — link a Minecraft account or '.
+                'This account has no other way to log in yet: link a Minecraft account or '.
                 'contact an admin to set a password before disconnecting Discord.');
         }
 

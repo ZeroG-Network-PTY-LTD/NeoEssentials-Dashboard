@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import Card from '@/Components/Dashboard/Card';
-import Badge from '@/Components/Dashboard/Badge';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import Checkbox from '@/Components/Checkbox';
 import type {
   BanEntry,
   KickEntry,
@@ -14,36 +13,33 @@ import type {
   WarnEntry,
 } from '@/types/minecraft';
 import {
-  Gamepad2,
-  UserCog,
-  Coins,
-  ShieldBan,
-  VolumeX,
-  StickyNote,
-  Backpack,
-  Shield,
-  Plus,
-  X,
-  Feather,
-  Sparkles,
-  Utensils,
-  Flame,
-  Gauge,
-  Tag,
-  Navigation,
-  Snowflake,
-  EyeOff,
-  Lock,
-  Package,
-  Skull,
-  Zap,
-  Bug,
-  Terminal,
-  CloudSun,
-  Trash2,
-  ShieldCheck,
-  Flag,
-} from 'lucide-react';
+  Acquiring,
+  Board,
+  EmptyState,
+  FieldHead,
+  Instrument,
+  Notice,
+  Panel,
+  Phase,
+  Presence,
+  REPORT_STATUS,
+  Row,
+  Rows,
+  Select,
+  Toast,
+  gamemodeCode,
+  gamemodeLabel,
+} from '@/Components/Station';
+
+/** Flag chip with a square lamp for transient player flags (fly, god, frozen, ptime). */
+function Chip({ tone, children }: { tone: 'ok' | 'info' | 'violet' | 'neutral'; children: ReactNode }) {
+  return (
+    <span className="phase phase--compact" data-tone={tone}>
+      <span className="lamp" aria-hidden="true" />
+      {children}
+    </span>
+  );
+}
 
 type Gamemode = 'survival' | 'creative' | 'adventure' | 'spectator';
 
@@ -52,13 +48,13 @@ type ManageTab = 'staff' | 'permissions' | 'economy' | 'inventory' | 'notes';
 interface Props {
   username: string;
   activeTab: ManageTab;
-  /** Extra gate on top of the players.profile.manage check that mounts this whole panel —
+  /** Extra gate on top of the players.profile.manage check that mounts this whole panel:
    *  reports.manage is admin-only, so a moderator sees the Notes tab without the Reports
    *  section below it. Defaults to false so callers must opt in explicitly. */
   canSeeReports?: boolean;
 }
 
-// --- Small local toast — this panel fires many independent JSON actions and shows a
+// --- Small local toast: this panel fires many independent JSON actions and shows a
 // toast per response, unlike the rest of the app which uses Inertia's session-flash
 // FlashToast (that only fires after a full redirect, which this panel never does).
 function useLocalToast() {
@@ -92,11 +88,11 @@ async function apiFetch(url: string, method: string, body?: unknown): Promise<an
 }
 
 /**
- * Full single-player staff-tools panel — mounted on the public /lookup page (see
+ * Full single-player staff-tools panel: mounted on the public /lookup page (see
  * PublicLookup.tsx) for any visitor who passes can:players.profile.manage, instead of
  * living on its own dashboard-only page. Ported near-verbatim from the former
  * Dashboard/PlayerProfile.tsx page; self-sufficient (does its own `lookup` call for
- * online-status — the public page's own result has no online/lastSeen field).
+ * online-status: the public page's own result has no online/lastSeen field).
  */
 export default function PlayerManagementPanel({ username, activeTab, canSeeReports = false }: Props) {
   const { toast, showToast } = useLocalToast();
@@ -154,7 +150,7 @@ export default function PlayerManagementPanel({ username, activeTab, canSeeRepor
   const [busy, setBusy] = useState(false);
 
   // lookup/balance/permission-info deliberately kept at their original
-  // dashboard.players.profile.* routes — Economy.tsx/Players.tsx call them too, for
+  // dashboard.players.profile.* routes: Economy.tsx/Players.tsx call them too, for
   // any authenticated user. Everything else moved to lookup.manage.*.
   const rShared = (name: string) => route(`dashboard.players.profile.${name}`, username);
   const r = (name: string) => route(`lookup.manage.${name}`, username);
@@ -162,7 +158,7 @@ export default function PlayerManagementPanel({ username, activeTab, canSeeRepor
   // Guards against out-of-order responses: this panel is reused (not remounted) across
   // searches wherever it's mounted without a key prop tied to the player, so without this, a
   // slow-resolving load() for a previously-searched player can land after a newer search
-  // already started and overwrite that player's data on screen with the old player's — showing
+  // already started and overwrite that player's data on screen with the old player's: showing
   // staff the wrong player's ban/mute/note history. Each load() bumps this ref and only applies
   // its own results if it's still the most recent call by the time they arrive. Same bug,
   // independently found and fixed in the mod's own webdashboard-ui/PlayerManagementPanel.tsx.
@@ -192,7 +188,7 @@ export default function PlayerManagementPanel({ username, activeTab, canSeeRepor
           fetch(r('kicks')).then((r) => r.json()),
           fetch(r('warns')).then((r) => r.json()),
           fetch(r('notes')).then((r) => r.json()),
-          // Only fetched at all when the viewer passes reports.manage — the route itself
+          // Only fetched at all when the viewer passes reports.manage: the route itself
           // also enforces this server-side, but skipping the call avoids a pointless 403
           // for every moderator who opens this panel.
           canSeeReports ? fetch(r('reports')).then((r) => r.json()) : Promise.resolve([]),
@@ -430,14 +426,19 @@ export default function PlayerManagementPanel({ username, activeTab, canSeeRepor
   const resetPweather = () => runAction('Pweather reset.', () => apiFetch(r('pweather.set'), 'POST', { type: null }), () => setPweatherState(null));
 
   if (loading) {
-    return <div className="text-[13px] text-[var(--mc-text-muted)]">Loading staff tools…</div>;
+    return (
+      <div>
+        <span className="sr-only">Loading staff tools…</span>
+        <Acquiring lines={3} />
+      </div>
+    );
   }
 
   if (notFound || !lookup) {
     return (
-      <div className="text-[13px] text-[var(--mc-ember-500)]">
+      <Notice tone="err" code="ERR · 404">
         {lookup?.message ?? `Could not find a player named '${username}'.`}
-      </div>
+      </Notice>
     );
   }
 
@@ -449,458 +450,477 @@ export default function PlayerManagementPanel({ username, activeTab, canSeeRepor
     ...(inventory?.offhand ?? []).filter((i) => i.id),
   ];
 
+  const offline = !lookup.online;
+  const offlineNotice = offline ? (
+    <Notice tone="hold" code="HOLD · OFFLINE" className="mb-4">
+      {lookup.username} is offline: these controls only work while online.
+    </Notice>
+  ) : null;
+
   return (
     <div>
       {toast && (
-        <div
-          className={`fixed top-4 right-4 z-50 rounded-[var(--radius)] px-4 py-2.5 text-[13px] shadow-lg ${
-            toast.isError ? 'bg-[var(--mc-ember-500)] text-white' : 'bg-[var(--mc-cyan-500)] text-[#0a1620]'
-          }`}
-        >
+        <Toast tone={toast.isError ? 'err' : 'ok'}>
           {toast.message}
-        </div>
+        </Toast>
       )}
 
       {activeTab === 'staff' && (
       <>
-      <div className="flex items-center gap-2 mb-1">
-        <ShieldCheck size={16} className="text-[var(--mc-purple-400)]" />
-        <h2 className="font-display text-[15px] font-semibold">Staff tools</h2>
-        <Badge variant={lookup.online ? 'moss' : 'neutral'} dot={lookup.online}>
-          {lookup.online ? 'online' : 'offline'}
-        </Badge>
-        {activeBans.length > 0 && <Badge variant="ember">banned</Badge>}
-        {activeMutes.length > 0 && <Badge variant="purple">muted</Badge>}
+      <div className="mb-1 flex flex-wrap items-center gap-x-3 gap-y-2">
+        <h2 className="section-title">Staff tools</h2>
+        <Presence online={!!lookup.online} />
+        {activeBans.length > 0 && <Phase status="banned" />}
+        {activeMutes.length > 0 && <Phase status="muted" />}
       </div>
       {!lookup.online && lookup.lastSeen && (
-        <div className="font-data text-[12px] text-[var(--mc-text-muted)] mb-4">Last seen {lookup.lastSeen}</div>
+        <p className="readout mb-6 text-ink-2">Last seen {lookup.lastSeen}</p>
       )}
-      {lookup.online && <div className="mb-4" />}
+      {lookup.online && <div className="mb-6" />}
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <Card title="Quick actions" icon={Shield} padded>
-          {!lookup.online && (
-            <div className="text-[12px] text-[var(--mc-text-muted)] mb-3">
-              {lookup.username} is offline — these controls only work while online.
-            </div>
-          )}
-          <div className="flex flex-wrap gap-2 mb-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <Instrument label="QUICK ACTIONS">
+          <h3 className="section-title mb-4">Quick actions</h3>
+          {offlineNotice}
+          <div className="mb-5 flex flex-wrap gap-2">
             <button
+              type="button"
               disabled={busy || !lookup.online}
               onClick={() => runAction('Healed and fed.', () => apiFetch(r('heal'), 'POST'))}
-              className="text-[12px] px-2.5 py-1.5 rounded-[6px] border border-[var(--mc-border-strong)] hover:bg-[var(--mc-bg-surface-raised)] disabled:opacity-50 transition-colors"
+              className="btn btn-secondary btn-sm"
             >
               Heal
             </button>
             <button
+              type="button"
               disabled={busy || !lookup.online}
               onClick={() => runAction('Kicked.', () => apiFetch(r('kick'), 'POST', { reason: 'Kicked from dashboard' }), load)}
-              className="flex items-center gap-1 text-[12px] px-2.5 py-1.5 rounded-[6px] border border-[var(--mc-border-strong)] hover:bg-[var(--mc-bg-surface-raised)] disabled:opacity-50 transition-colors"
+              className="btn btn-secondary btn-sm"
             >
               Kick
             </button>
             {activeMutes.length > 0 ? (
-              <button
-                disabled={busy}
-                onClick={doUnmute}
-                className="flex items-center gap-1 text-[12px] px-2.5 py-1.5 rounded-[6px] border border-[var(--mc-border-strong)] hover:bg-[var(--mc-bg-surface-raised)] disabled:opacity-50 transition-colors"
-              >
-                <VolumeX size={12} /> Unmute
+              <button type="button" disabled={busy} onClick={doUnmute} className="btn btn-secondary btn-sm">
+                Unmute
               </button>
             ) : (
               <button
+                type="button"
                 disabled={busy}
                 onClick={() => runAction('Muted.', () => apiFetch(r('mute'), 'POST'), load)}
-                className="flex items-center gap-1 text-[12px] px-2.5 py-1.5 rounded-[6px] border border-[var(--mc-border-strong)] hover:bg-[var(--mc-bg-surface-raised)] disabled:opacity-50 transition-colors"
+                className="btn btn-secondary btn-sm"
               >
-                <VolumeX size={12} /> Mute
+                Mute
               </button>
             )}
             {activeBans.length === 0 && (
               <button
+                type="button"
                 disabled={busy}
                 onClick={() => runAction('Banned.', () => apiFetch(r('ban'), 'POST', { reason: 'Banned from dashboard' }), load)}
-                className="flex items-center gap-1 text-[12px] px-2.5 py-1.5 rounded-[6px] border border-[var(--mc-ember-400)] text-[var(--mc-ember-500)] hover:bg-[var(--mc-ember-50)] disabled:opacity-50 transition-colors"
+                className="btn btn-danger btn-sm"
               >
-                <ShieldBan size={12} /> Ban
+                Ban
               </button>
             )}
           </div>
 
-          <div className="flex items-center gap-2 text-[11px] text-[var(--mc-text-muted)] mb-1.5">
-            <Gamepad2 size={13} />
-            Game mode
-          </div>
-          <div className="grid grid-cols-4 gap-1.5 mb-3">
+          <FieldHead label="Game mode" fieldId="GAMEMODE" />
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {(['survival', 'creative', 'adventure', 'spectator'] as Gamemode[]).map((gm) => (
               <button
                 key={gm}
+                type="button"
                 disabled={busy || !lookup.online}
                 onClick={() => changeGamemode(gm)}
-                className="text-[11px] px-2 py-1.5 rounded-[6px] border border-[var(--mc-border-strong)] hover:bg-[var(--mc-bg-surface-raised)] capitalize disabled:opacity-50 transition-colors"
+                className="btn btn-secondary btn-sm"
               >
-                {gm}
+                <span className="code-micro text-ink-2" aria-hidden="true">{gamemodeCode(gm)}</span>
+                {gamemodeLabel(gm)}
               </button>
             ))}
           </div>
-        </Card>
+        </Instrument>
 
-        <Card title="Player state" icon={Sparkles} padded>
-          {!lookup.online && (
-            <div className="text-[12px] text-[var(--mc-text-muted)] mb-3">
-              {lookup.username} is offline — these controls only work while online.
-            </div>
-          )}
-          <div className="flex flex-wrap gap-2 mb-3">
-            <button disabled={busy || !lookup.online} onClick={() => toggleFly(true)} className="flex items-center gap-1 text-[12px] px-2.5 py-1.5 rounded-[6px] border border-[var(--mc-border-strong)] hover:bg-[var(--mc-bg-surface-raised)] disabled:opacity-50 transition-colors">
-              <Feather size={12} /> Fly on
+        <Instrument label="PLAYER STATE">
+          <h3 className="section-title mb-4">Player state</h3>
+          {offlineNotice}
+          <div className="mb-5 flex flex-wrap items-center gap-2">
+            <button type="button" disabled={busy || !lookup.online} onClick={() => toggleFly(true)} className="btn btn-secondary btn-sm">
+              Fly on
             </button>
-            <button disabled={busy || !lookup.online} onClick={() => toggleFly(false)} className="text-[12px] px-2.5 py-1.5 rounded-[6px] border border-[var(--mc-border-strong)] hover:bg-[var(--mc-bg-surface-raised)] disabled:opacity-50 transition-colors">
+            <button type="button" disabled={busy || !lookup.online} onClick={() => toggleFly(false)} className="btn btn-secondary btn-sm">
               Fly off
             </button>
-            <button disabled={busy || !lookup.online} onClick={() => toggleGod(true)} className="flex items-center gap-1 text-[12px] px-2.5 py-1.5 rounded-[6px] border border-[var(--mc-border-strong)] hover:bg-[var(--mc-bg-surface-raised)] disabled:opacity-50 transition-colors">
-              <Shield size={12} /> God on
+            <button type="button" disabled={busy || !lookup.online} onClick={() => toggleGod(true)} className="btn btn-secondary btn-sm">
+              God on
             </button>
-            <button disabled={busy || !lookup.online} onClick={() => toggleGod(false)} className="text-[12px] px-2.5 py-1.5 rounded-[6px] border border-[var(--mc-border-strong)] hover:bg-[var(--mc-bg-surface-raised)] disabled:opacity-50 transition-colors">
+            <button type="button" disabled={busy || !lookup.online} onClick={() => toggleGod(false)} className="btn btn-secondary btn-sm">
               God off
             </button>
-            <button disabled={busy || !lookup.online} onClick={doFeed} className="flex items-center gap-1 text-[12px] px-2.5 py-1.5 rounded-[6px] border border-[var(--mc-border-strong)] hover:bg-[var(--mc-bg-surface-raised)] disabled:opacity-50 transition-colors">
-              <Utensils size={12} /> Feed
+            <button type="button" disabled={busy || !lookup.online} onClick={doFeed} className="btn btn-secondary btn-sm">
+              Feed
             </button>
-            <button disabled={busy || !lookup.online} onClick={doExtinguish} className="flex items-center gap-1 text-[12px] px-2.5 py-1.5 rounded-[6px] border border-[var(--mc-border-strong)] hover:bg-[var(--mc-bg-surface-raised)] disabled:opacity-50 transition-colors">
-              <Flame size={12} /> Extinguish
+            <button type="button" disabled={busy || !lookup.online} onClick={doExtinguish} className="btn btn-secondary btn-sm">
+              Extinguish
             </button>
-            {flyEnabled !== null && <Badge variant={flyEnabled ? 'moss' : 'neutral'}>fly: {flyEnabled ? 'on' : 'off'}</Badge>}
-            {godEnabled !== null && <Badge variant={godEnabled ? 'moss' : 'neutral'}>god: {godEnabled ? 'on' : 'off'}</Badge>}
+            {flyEnabled !== null && (
+              <Chip tone={flyEnabled ? 'ok' : 'neutral'}>FLY {flyEnabled ? 'ON' : 'OFF'}</Chip>
+            )}
+            {godEnabled !== null && (
+              <Chip tone={godEnabled ? 'ok' : 'neutral'}>GOD {godEnabled ? 'ON' : 'OFF'}</Chip>
+            )}
           </div>
 
-          <div className="flex items-center gap-2 text-[11px] text-[var(--mc-text-muted)] mb-1.5">
-            <Gauge size={13} />
-            Speed (0-10)
+          <div className="mb-5">
+            <FieldHead htmlFor="pmp-speed" label="Speed (0-10)" fieldId="SPEED" />
+            <div className="flex flex-wrap items-center gap-2">
+              <Select
+                compact
+                aria-label="Speed type"
+                value={speedType}
+                onChange={(e) => setSpeedType(e.target.value as 'walk' | 'fly')}
+                className="!w-28"
+              >
+                <option value="walk">Walk</option>
+                <option value="fly">Fly</option>
+              </Select>
+              <input
+                id="pmp-speed"
+                type="number" min="0" max="10" step="0.5"
+                value={speedValue}
+                onChange={(e) => setSpeedValue(e.target.value)}
+                className="field field--sm mono !w-24"
+              />
+              <button type="button" disabled={busy || !lookup.online} onClick={applySpeed} className="btn btn-secondary btn-sm">
+                Set
+              </button>
+            </div>
           </div>
-          <div className="flex gap-1.5 mb-3">
-            <select
-              value={speedType}
-              onChange={(e) => setSpeedType(e.target.value as 'walk' | 'fly')}
-              className="text-[13px] px-2 py-1.5 rounded-[6px] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] outline-none focus:border-[var(--mc-cyan-400)]"
+
+          <form onSubmit={applyNickname} className="mb-5">
+            <FieldHead htmlFor="pmp-nickname" label="Nickname" fieldId="NICK" />
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                id="pmp-nickname"
+                value={nicknameInput}
+                onChange={(e) => setNicknameInput(e.target.value)}
+                placeholder="New nickname"
+                className="field field--sm min-w-0 flex-1"
+              />
+              <button type="submit" disabled={busy} className="btn btn-secondary btn-sm">
+                Set
+              </button>
+              <button type="button" disabled={busy} onClick={clearNickname} className="btn btn-ghost btn-sm">
+                Clear
+              </button>
+            </div>
+          </form>
+
+          <form onSubmit={doTeleport} className="mb-5">
+            <FieldHead htmlFor="pmp-tp-target" label="Teleport to another online player" fieldId="TP" />
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                id="pmp-tp-target"
+                value={teleportTarget}
+                onChange={(e) => setTeleportTarget(e.target.value)}
+                placeholder="Target username"
+                className="field field--sm mono min-w-0 flex-1"
+              />
+              <button type="submit" disabled={busy || !lookup.online} className="btn btn-secondary btn-sm">
+                Teleport
+              </button>
+            </div>
+          </form>
+
+          <form onSubmit={doTeleportToCoords}>
+            <FieldHead label="Teleport to coordinates" fieldId="X · Y · Z" />
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                value={teleportX}
+                onChange={(e) => setTeleportX(e.target.value)}
+                placeholder="X"
+                aria-label="X coordinate"
+                inputMode="decimal"
+                className="field field--sm mono !w-20"
+              />
+              <input
+                value={teleportY}
+                onChange={(e) => setTeleportY(e.target.value)}
+                placeholder="Y"
+                aria-label="Y coordinate"
+                inputMode="decimal"
+                className="field field--sm mono !w-20"
+              />
+              <input
+                value={teleportZ}
+                onChange={(e) => setTeleportZ(e.target.value)}
+                placeholder="Z"
+                aria-label="Z coordinate"
+                inputMode="decimal"
+                className="field field--sm mono !w-20"
+              />
+              <button type="submit" disabled={busy || !lookup.online} className="btn btn-secondary btn-sm flex-1">
+                Teleport
+              </button>
+            </div>
+          </form>
+        </Instrument>
+
+        <Instrument label="FREEZE · VANISH · JAIL">
+          <h3 className="section-title mb-4">Freeze, vanish and jail</h3>
+          <div className="mb-5 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={toggleFreeze}
+              aria-pressed={frozen}
+              className={frozen ? 'btn btn-secondary btn-sm shadow-[inset_3px_0_0_var(--accent)]' : 'btn btn-secondary btn-sm'}
             >
-              <option value="walk">Walk</option>
-              <option value="fly">Fly</option>
-            </select>
-            <input
-              type="number" min="0" max="10" step="0.5"
-              value={speedValue}
-              onChange={(e) => setSpeedValue(e.target.value)}
-              className="w-20 font-data text-[13px] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] rounded-[6px] px-2.5 py-1.5 outline-none focus:border-[var(--mc-cyan-400)]"
-            />
-            <button disabled={busy || !lookup.online} onClick={applySpeed} className="text-[12px] px-2.5 py-1.5 rounded-[6px] border border-[var(--mc-border-strong)] hover:bg-[var(--mc-bg-surface-raised)] disabled:opacity-50 transition-colors">
-              Set
+              {frozen ? 'Unfreeze' : 'Freeze'}
             </button>
+            <button
+              type="button"
+              disabled={busy || !lookup.online}
+              onClick={toggleVanish}
+              aria-pressed={vanished}
+              className={vanished ? 'btn btn-secondary btn-sm shadow-[inset_3px_0_0_var(--accent)]' : 'btn btn-secondary btn-sm'}
+            >
+              {vanished ? 'Unvanish' : 'Vanish'}
+            </button>
+            {frozen && <Chip tone="info">FROZEN</Chip>}
+            {vanished && <Chip tone="violet">VANISHED</Chip>}
+            {jailed && <Phase status="jailed" />}
           </div>
 
-          <div className="flex items-center gap-2 text-[11px] text-[var(--mc-text-muted)] mb-1.5">
-            <Tag size={13} />
-            Nickname
-          </div>
-          <form onSubmit={applyNickname} className="flex gap-1.5 mb-3">
-            <input
-              value={nicknameInput}
-              onChange={(e) => setNicknameInput(e.target.value)}
-              placeholder="New nickname"
-              className="flex-1 text-[13px] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] rounded-[6px] px-2.5 py-1.5 outline-none focus:border-[var(--mc-cyan-400)]"
-            />
-            <button type="submit" disabled={busy} className="text-[12px] px-2.5 py-1.5 rounded-[6px] border border-[var(--mc-border-strong)] hover:bg-[var(--mc-bg-surface-raised)] disabled:opacity-50 transition-colors">
-              Set
-            </button>
-            <button type="button" disabled={busy} onClick={clearNickname} className="text-[12px] px-2.5 py-1.5 rounded-[6px] border border-[var(--mc-border-strong)] hover:bg-[var(--mc-bg-surface-raised)] disabled:opacity-50 transition-colors">
-              Clear
-            </button>
-          </form>
-
-          <div className="flex items-center gap-2 text-[11px] text-[var(--mc-text-muted)] mb-1.5">
-            <Navigation size={13} />
-            Teleport to another online player
-          </div>
-          <form onSubmit={doTeleport} className="flex gap-1.5">
-            <input
-              value={teleportTarget}
-              onChange={(e) => setTeleportTarget(e.target.value)}
-              placeholder="Target username"
-              className="flex-1 font-data text-[13px] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] rounded-[6px] px-2.5 py-1.5 outline-none focus:border-[var(--mc-cyan-400)]"
-            />
-            <button type="submit" disabled={busy || !lookup.online} className="text-[12px] px-2.5 py-1.5 rounded-[6px] border border-[var(--mc-border-strong)] hover:bg-[var(--mc-bg-surface-raised)] disabled:opacity-50 transition-colors">
-              Teleport
-            </button>
-          </form>
-
-          <div className="text-[11px] text-[var(--mc-text-muted)] mt-3 mb-1.5">Teleport to coordinates</div>
-          <form onSubmit={doTeleportToCoords} className="flex gap-1.5">
-            <input
-              value={teleportX}
-              onChange={(e) => setTeleportX(e.target.value)}
-              placeholder="X"
-              inputMode="decimal"
-              className="w-16 font-data text-[13px] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] rounded-[6px] px-2.5 py-1.5 outline-none focus:border-[var(--mc-cyan-400)]"
-            />
-            <input
-              value={teleportY}
-              onChange={(e) => setTeleportY(e.target.value)}
-              placeholder="Y"
-              inputMode="decimal"
-              className="w-16 font-data text-[13px] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] rounded-[6px] px-2.5 py-1.5 outline-none focus:border-[var(--mc-cyan-400)]"
-            />
-            <input
-              value={teleportZ}
-              onChange={(e) => setTeleportZ(e.target.value)}
-              placeholder="Z"
-              inputMode="decimal"
-              className="w-16 font-data text-[13px] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] rounded-[6px] px-2.5 py-1.5 outline-none focus:border-[var(--mc-cyan-400)]"
-            />
-            <button type="submit" disabled={busy || !lookup.online} className="flex-1 text-[12px] px-2.5 py-1.5 rounded-[6px] border border-[var(--mc-border-strong)] hover:bg-[var(--mc-bg-surface-raised)] disabled:opacity-50 transition-colors">
-              Teleport
-            </button>
-          </form>
-        </Card>
-
-        <Card title="Freeze, vanish & jail" icon={Lock} padded>
-          <div className="flex flex-wrap items-center gap-2 mb-4">
-            <button disabled={busy} onClick={toggleFreeze} className={`flex items-center gap-1 text-[12px] px-2.5 py-1.5 rounded-[6px] border transition-colors disabled:opacity-50 ${frozen ? 'border-[var(--mc-cyan-400)] text-[var(--mc-cyan-400)]' : 'border-[var(--mc-border-strong)] hover:bg-[var(--mc-bg-surface-raised)]'}`}>
-              <Snowflake size={12} /> {frozen ? 'Unfreeze' : 'Freeze'}
-            </button>
-            <button disabled={busy || !lookup.online} onClick={toggleVanish} className={`flex items-center gap-1 text-[12px] px-2.5 py-1.5 rounded-[6px] border transition-colors disabled:opacity-50 ${vanished ? 'border-[var(--mc-purple-400)] text-[var(--mc-purple-400)]' : 'border-[var(--mc-border-strong)] hover:bg-[var(--mc-bg-surface-raised)]'}`}>
-              <EyeOff size={12} /> {vanished ? 'Unvanish' : 'Vanish'}
-            </button>
-            {frozen && <Badge variant="cyan">frozen</Badge>}
-            {vanished && <Badge variant="purple">vanished</Badge>}
-            {jailed && <Badge variant="ember">jailed</Badge>}
-          </div>
-
-          <div className="flex items-center gap-2 text-[11px] text-[var(--mc-text-muted)] mb-1.5">
-            <Lock size={13} />
-            Jail
-          </div>
+          <FieldHead htmlFor="pmp-jail" label="Jail" fieldId="JAIL" />
           {jailed ? (
-            <button disabled={busy} onClick={toggleJail} className="text-[12px] px-2.5 py-1.5 rounded-[6px] border border-[var(--mc-border-strong)] hover:bg-[var(--mc-bg-surface-raised)] disabled:opacity-50 transition-colors">
+            <button type="button" disabled={busy} onClick={toggleJail} className="btn btn-secondary btn-sm">
               Release from jail
             </button>
           ) : (
-            <div className="flex gap-1.5">
-              <select
+            <div className="flex flex-wrap items-center gap-2">
+              <Select
+                id="pmp-jail"
+                compact
                 value={jailChoice}
                 onChange={(e) => setJailChoice(e.target.value)}
-                className="flex-1 text-[13px] px-2.5 py-1.5 rounded-[6px] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] outline-none focus:border-[var(--mc-cyan-400)]"
+                className="min-w-0 flex-1"
               >
                 <option value="" disabled>{jails.length === 0 ? 'No jails set up' : 'Select a jail'}</option>
                 {jails.map((j) => (
                   <option key={j} value={j}>{j}</option>
                 ))}
-              </select>
-              <button disabled={busy || !jailChoice} onClick={toggleJail} className="text-[12px] px-2.5 py-1.5 rounded-[6px] border border-[var(--mc-border-strong)] hover:bg-[var(--mc-bg-surface-raised)] disabled:opacity-50 transition-colors">
+              </Select>
+              <button type="button" disabled={busy || !jailChoice} onClick={toggleJail} className="btn btn-secondary btn-sm">
                 Jail
               </button>
             </div>
           )}
-        </Card>
+        </Instrument>
 
-        <Card title="Items & fun" icon={Zap} padded>
-          {!lookup.online && (
-            <div className="text-[12px] text-[var(--mc-text-muted)] mb-3">
-              {lookup.username} is offline — these controls only work while online.
+        <Instrument label="ITEMS">
+          <h3 className="section-title mb-4">Items and fun</h3>
+          {offlineNotice}
+          <form onSubmit={doGive} className="mb-5">
+            <FieldHead htmlFor="pmp-give-item" label="Give item" fieldId="ITEM · QTY" />
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                id="pmp-give-item"
+                value={giveItemId}
+                onChange={(e) => setGiveItemId(e.target.value)}
+                placeholder="minecraft:diamond_sword"
+                className="field field--sm mono min-w-0 flex-1"
+              />
+              <input
+                type="number" min="1" max="3456"
+                aria-label="Amount"
+                value={giveAmount}
+                onChange={(e) => setGiveAmount(e.target.value)}
+                className="field field--sm mono !w-20"
+              />
+              <button type="submit" disabled={busy || !lookup.online} className="btn btn-secondary btn-sm">
+                Give
+              </button>
             </div>
-          )}
-          <div className="flex items-center gap-2 text-[11px] text-[var(--mc-text-muted)] mb-1.5">
-            <Package size={13} />
-            Give item
-          </div>
-          <form onSubmit={doGive} className="flex gap-1.5 mb-3">
-            <input
-              value={giveItemId}
-              onChange={(e) => setGiveItemId(e.target.value)}
-              placeholder="minecraft:diamond_sword"
-              className="flex-1 font-data text-[12px] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] rounded-[6px] px-2.5 py-1.5 outline-none focus:border-[var(--mc-cyan-400)]"
-            />
-            <input
-              type="number" min="1" max="3456"
-              value={giveAmount}
-              onChange={(e) => setGiveAmount(e.target.value)}
-              className="w-16 font-data text-[13px] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] rounded-[6px] px-2 py-1.5 outline-none focus:border-[var(--mc-cyan-400)]"
-            />
-            <button type="submit" disabled={busy || !lookup.online} className="text-[12px] px-2.5 py-1.5 rounded-[6px] border border-[var(--mc-border-strong)] hover:bg-[var(--mc-bg-surface-raised)] disabled:opacity-50 transition-colors">
-              Give
-            </button>
           </form>
 
-          <div className="flex items-center gap-2 text-[11px] text-[var(--mc-text-muted)] mb-1.5">
-            <Bug size={13} />
-            Potion effect
-          </div>
-          <form onSubmit={doApplyEffect} className="flex gap-1.5 mb-1.5">
-            <input
-              value={effectId}
-              onChange={(e) => setEffectId(e.target.value)}
-              placeholder="speed"
-              className="flex-1 font-data text-[12px] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] rounded-[6px] px-2.5 py-1.5 outline-none focus:border-[var(--mc-cyan-400)]"
-            />
-            <input
-              type="number" min="1" placeholder="sec"
-              value={effectDuration}
-              onChange={(e) => setEffectDuration(e.target.value)}
-              className="w-16 font-data text-[13px] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] rounded-[6px] px-2 py-1.5 outline-none focus:border-[var(--mc-cyan-400)]"
-            />
-            <input
-              type="number" min="0" max="255" placeholder="amp"
-              value={effectAmplifier}
-              onChange={(e) => setEffectAmplifier(e.target.value)}
-              className="w-16 font-data text-[13px] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] rounded-[6px] px-2 py-1.5 outline-none focus:border-[var(--mc-cyan-400)]"
-            />
-            <button type="submit" disabled={busy || !lookup.online} className="text-[12px] px-2.5 py-1.5 rounded-[6px] border border-[var(--mc-border-strong)] hover:bg-[var(--mc-bg-surface-raised)] disabled:opacity-50 transition-colors">
-              Apply
-            </button>
+          <form onSubmit={doApplyEffect} className="mb-2">
+            <FieldHead htmlFor="pmp-effect" label="Potion effect" fieldId="EFFECT · SEC · AMP" />
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                id="pmp-effect"
+                value={effectId}
+                onChange={(e) => setEffectId(e.target.value)}
+                placeholder="speed"
+                className="field field--sm mono min-w-0 flex-1"
+              />
+              <input
+                type="number" min="1" placeholder="sec"
+                aria-label="Duration in seconds"
+                value={effectDuration}
+                onChange={(e) => setEffectDuration(e.target.value)}
+                className="field field--sm mono !w-20"
+              />
+              <input
+                type="number" min="0" max="255" placeholder="amp"
+                aria-label="Amplifier"
+                value={effectAmplifier}
+                onChange={(e) => setEffectAmplifier(e.target.value)}
+                className="field field--sm mono !w-20"
+              />
+              <button type="submit" disabled={busy || !lookup.online} className="btn btn-secondary btn-sm">
+                Apply
+              </button>
+            </div>
           </form>
-          <button disabled={busy || !lookup.online} onClick={doClearEffects} className="text-[12px] px-2.5 py-1.5 rounded-[6px] border border-[var(--mc-border-strong)] hover:bg-[var(--mc-bg-surface-raised)] disabled:opacity-50 transition-colors mb-3">
+          <button type="button" disabled={busy || !lookup.online} onClick={doClearEffects} className="btn btn-ghost btn-sm mb-5">
             Clear all effects
           </button>
 
-          <div className="flex items-center gap-2 text-[11px] text-[var(--mc-text-muted)] mb-1.5">
-            <Skull size={13} />
-            Spawn mob
-          </div>
-          <form onSubmit={doSpawnMob} className="flex gap-1.5 mb-3">
-            <input
-              value={mobId}
-              onChange={(e) => setMobId(e.target.value)}
-              placeholder="zombie"
-              className="flex-1 font-data text-[12px] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] rounded-[6px] px-2.5 py-1.5 outline-none focus:border-[var(--mc-cyan-400)]"
-            />
-            <input
-              type="number" min="1" max="100"
-              value={mobAmount}
-              onChange={(e) => setMobAmount(e.target.value)}
-              className="w-16 font-data text-[13px] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] rounded-[6px] px-2 py-1.5 outline-none focus:border-[var(--mc-cyan-400)]"
-            />
-            <button type="submit" disabled={busy || !lookup.online} className="text-[12px] px-2.5 py-1.5 rounded-[6px] border border-[var(--mc-border-strong)] hover:bg-[var(--mc-bg-surface-raised)] disabled:opacity-50 transition-colors">
-              Spawn
-            </button>
-          </form>
-
-          <div className="flex flex-wrap gap-2">
-            <div className="flex items-center gap-1.5">
+          <form onSubmit={doSpawnMob} className="mb-5">
+            <FieldHead htmlFor="pmp-mob" label="Spawn mob" fieldId="MOB · QTY" />
+            <div className="flex flex-wrap items-center gap-2">
               <input
-                type="number" min="1" max="600"
-                value={burnSeconds}
-                onChange={(e) => setBurnSeconds(e.target.value)}
-                className="w-16 font-data text-[13px] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] rounded-[6px] px-2 py-1.5 outline-none focus:border-[var(--mc-cyan-400)]"
+                id="pmp-mob"
+                value={mobId}
+                onChange={(e) => setMobId(e.target.value)}
+                placeholder="zombie"
+                className="field field--sm mono min-w-0 flex-1"
               />
-              <button disabled={busy || !lookup.online} onClick={doBurn} className="flex items-center gap-1 text-[12px] px-2.5 py-1.5 rounded-[6px] border border-[var(--mc-border-strong)] hover:bg-[var(--mc-bg-surface-raised)] disabled:opacity-50 transition-colors">
-                <Flame size={12} /> Burn (sec)
+              <input
+                type="number" min="1" max="100"
+                aria-label="Amount"
+                value={mobAmount}
+                onChange={(e) => setMobAmount(e.target.value)}
+                className="field field--sm mono !w-20"
+              />
+              <button type="submit" disabled={busy || !lookup.online} className="btn btn-secondary btn-sm">
+                Spawn
               </button>
             </div>
-            <button disabled={busy || !lookup.online} onClick={doLightning} className="flex items-center gap-1 text-[12px] px-2.5 py-1.5 rounded-[6px] border border-[var(--mc-border-strong)] hover:bg-[var(--mc-bg-surface-raised)] disabled:opacity-50 transition-colors">
-              <Zap size={12} /> Lightning
-            </button>
-            <button disabled={busy || !lookup.online} onClick={doKill} className="flex items-center gap-1 text-[12px] px-2.5 py-1.5 rounded-[6px] border border-[var(--mc-ember-400)] text-[var(--mc-ember-500)] hover:bg-[var(--mc-ember-50)] disabled:opacity-50 transition-colors">
-              <Skull size={12} /> Kill
-            </button>
-          </div>
-        </Card>
-
-        <Card title="Admin tools" icon={Terminal} padded>
-          {!lookup.online && (
-            <div className="text-[12px] text-[var(--mc-text-muted)] mb-3">
-              {lookup.username} is offline — these controls only work while online.
-            </div>
-          )}
-          <div className="flex items-center gap-2 text-[11px] text-[var(--mc-text-muted)] mb-1.5">
-            <Terminal size={13} />
-            Sudo (run as player)
-          </div>
-          <form onSubmit={doSudo} className="flex gap-1.5 mb-1.5">
-            <input
-              value={sudoCommand}
-              onChange={(e) => setSudoCommand(e.target.value)}
-              placeholder={sudoIsChat ? 'chat message' : 'command (no leading /)'}
-              className="flex-1 font-data text-[12px] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] rounded-[6px] px-2.5 py-1.5 outline-none focus:border-[var(--mc-cyan-400)]"
-            />
-            <button type="submit" disabled={busy || !lookup.online} className="text-[12px] px-2.5 py-1.5 rounded-[6px] border border-[var(--mc-border-strong)] hover:bg-[var(--mc-bg-surface-raised)] disabled:opacity-50 transition-colors">
-              Run
-            </button>
           </form>
-          <label className="flex items-center gap-1.5 text-[11px] text-[var(--mc-text-muted)] mb-3">
-            <input type="checkbox" checked={sudoIsChat} onChange={(e) => setSudoIsChat(e.target.checked)} />
+
+          <div className="flex flex-wrap items-center gap-2 border-t border-rule pt-4">
+            <div className="flex items-center gap-2">
+              <input
+                type="number" min="1" max="600"
+                aria-label="Burn seconds"
+                value={burnSeconds}
+                onChange={(e) => setBurnSeconds(e.target.value)}
+                className="field field--sm mono !w-20"
+              />
+              <button type="button" disabled={busy || !lookup.online} onClick={doBurn} className="btn btn-secondary btn-sm">
+                Burn (sec)
+              </button>
+            </div>
+            <button type="button" disabled={busy || !lookup.online} onClick={doLightning} className="btn btn-secondary btn-sm">
+              Lightning
+            </button>
+            <button type="button" disabled={busy || !lookup.online} onClick={doKill} className="btn btn-danger btn-sm">
+              Kill
+            </button>
+          </div>
+        </Instrument>
+
+        <Instrument label="ADMIN TOOLS">
+          <h3 className="section-title mb-4">Admin tools</h3>
+          {offlineNotice}
+          <form onSubmit={doSudo} className="mb-2">
+            <FieldHead htmlFor="pmp-sudo" label="Sudo (run as player)" fieldId="SUDO" />
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                id="pmp-sudo"
+                value={sudoCommand}
+                onChange={(e) => setSudoCommand(e.target.value)}
+                placeholder={sudoIsChat ? 'chat message' : 'command (no leading /)'}
+                className="field field--sm mono min-w-0 flex-1"
+              />
+              <button type="submit" disabled={busy || !lookup.online} className="btn btn-secondary btn-sm">
+                Run
+              </button>
+            </div>
+          </form>
+          <label className="mb-5 flex cursor-pointer items-center gap-2 text-[13px] text-ink-2">
+            <Checkbox checked={sudoIsChat} onChange={(e) => setSudoIsChat(e.target.checked)} />
             Send as chat message instead of a command
           </label>
 
-          <div className="flex items-center gap-2 text-[11px] text-[var(--mc-text-muted)] mb-1.5">
-            <CloudSun size={13} />
-            Per-player time & weather
-          </div>
-          <div className="flex gap-1.5 mb-1.5">
+          <FieldHead htmlFor="pmp-ptime" label="Per-player time and weather" fieldId="PTIME · PWEATHER" />
+          <div className="mb-2 flex flex-wrap items-center gap-2">
             <input
+              id="pmp-ptime"
               type="number" min="0"
               value={ptimeInput}
               onChange={(e) => setPtimeInput(e.target.value)}
-              className="w-24 font-data text-[13px] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] rounded-[6px] px-2.5 py-1.5 outline-none focus:border-[var(--mc-cyan-400)]"
+              className="field field--sm mono !w-28"
             />
-            <button disabled={busy || !lookup.online} onClick={applyPtime} className="text-[12px] px-2.5 py-1.5 rounded-[6px] border border-[var(--mc-border-strong)] hover:bg-[var(--mc-bg-surface-raised)] disabled:opacity-50 transition-colors">
+            <button type="button" disabled={busy || !lookup.online} onClick={applyPtime} className="btn btn-secondary btn-sm">
               Set ptime
             </button>
-            <button disabled={busy || !lookup.online || ptime === null} onClick={resetPtime} className="text-[12px] px-2.5 py-1.5 rounded-[6px] border border-[var(--mc-border-strong)] hover:bg-[var(--mc-bg-surface-raised)] disabled:opacity-50 transition-colors">
+            <button type="button" disabled={busy || !lookup.online || ptime === null} onClick={resetPtime} className="btn btn-ghost btn-sm">
               Reset
             </button>
-            {ptime !== null && <Badge variant="cyan">ptime: {ptime}</Badge>}
+            {ptime !== null && <Chip tone="info">PTIME {ptime}</Chip>}
           </div>
-          <div className="flex gap-1.5 mb-3">
-            <button disabled={busy || !lookup.online} onClick={() => applyPweather('sun')} className="text-[12px] px-2.5 py-1.5 rounded-[6px] border border-[var(--mc-border-strong)] hover:bg-[var(--mc-bg-surface-raised)] disabled:opacity-50 transition-colors">
+          <div className="mb-5 flex flex-wrap items-center gap-2">
+            <button type="button" disabled={busy || !lookup.online} onClick={() => applyPweather('sun')} className="btn btn-secondary btn-sm">
               Sun
             </button>
-            <button disabled={busy || !lookup.online} onClick={() => applyPweather('storm')} className="text-[12px] px-2.5 py-1.5 rounded-[6px] border border-[var(--mc-border-strong)] hover:bg-[var(--mc-bg-surface-raised)] disabled:opacity-50 transition-colors">
+            <button type="button" disabled={busy || !lookup.online} onClick={() => applyPweather('storm')} className="btn btn-secondary btn-sm">
               Storm
             </button>
-            <button disabled={busy || !lookup.online || pweather === null} onClick={resetPweather} className="text-[12px] px-2.5 py-1.5 rounded-[6px] border border-[var(--mc-border-strong)] hover:bg-[var(--mc-bg-surface-raised)] disabled:opacity-50 transition-colors">
+            <button type="button" disabled={busy || !lookup.online || pweather === null} onClick={resetPweather} className="btn btn-ghost btn-sm">
               Reset
             </button>
-            {pweather !== null && <Badge variant="cyan">pweather: {pweather}</Badge>}
+            {pweather !== null && <Chip tone="info">PWEATHER {pweather.toUpperCase()}</Chip>}
           </div>
 
-          <button disabled={busy || !lookup.online} onClick={doClearInventory} className="flex items-center gap-1 text-[12px] px-2.5 py-1.5 rounded-[6px] border border-[var(--mc-ember-400)] text-[var(--mc-ember-500)] hover:bg-[var(--mc-ember-50)] disabled:opacity-50 transition-colors">
-            <Trash2 size={12} /> Clear inventory
-          </button>
-        </Card>
+          <div className="border-t border-rule pt-4">
+            <button type="button" disabled={busy || !lookup.online} onClick={doClearInventory} className="btn btn-danger btn-sm">
+              Clear inventory
+            </button>
+          </div>
+        </Instrument>
       </div>
       </>
       )}
 
       {activeTab === 'economy' && (
-      <div className="grid grid-cols-1 gap-4 max-w-lg">
-        <Card title="Economy" icon={Coins} padded>
-          <div className="text-[20px] font-display font-semibold mb-3">
-            {balance !== null ? `$${balance}` : '…'}
-          </div>
-          <div className="flex gap-1.5">
+      <div className="max-w-lg">
+        <Instrument label="ECONOMY">
+          <h3 className="section-title mb-3">Economy</h3>
+          <div className="readout-big mb-1">{balance !== null ? `$${balance}` : '…'}</div>
+          <p className="mb-4 text-[13px] text-ink-2">Current balance</p>
+          <FieldHead htmlFor="pmp-eco-amount" label="Amount" fieldId="AMOUNT" />
+          <div className="flex flex-wrap items-center gap-2">
             <input
+              id="pmp-eco-amount"
               type="number"
               min="0"
               value={economyAmount}
               onChange={(e) => setEconomyAmount(e.target.value)}
               placeholder="Amount"
-              className="flex-1 font-data text-[13px] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] rounded-[6px] px-2.5 py-1.5 outline-none focus:border-[var(--mc-cyan-400)]"
+              className="field field--sm mono min-w-0 flex-1"
             />
-            <button disabled={busy} onClick={() => adjustBalance('give')} className="text-[12px] px-2.5 py-1.5 rounded-[6px] border border-[var(--mc-border-strong)] hover:bg-[var(--mc-bg-surface-raised)] disabled:opacity-50 transition-colors">Give</button>
-            <button disabled={busy} onClick={() => adjustBalance('take')} className="text-[12px] px-2.5 py-1.5 rounded-[6px] border border-[var(--mc-border-strong)] hover:bg-[var(--mc-bg-surface-raised)] disabled:opacity-50 transition-colors">Take</button>
-            <button disabled={busy} onClick={() => adjustBalance('set')} className="text-[12px] px-2.5 py-1.5 rounded-[6px] border border-[var(--mc-border-strong)] hover:bg-[var(--mc-bg-surface-raised)] disabled:opacity-50 transition-colors">Set</button>
+            <button type="button" disabled={busy} onClick={() => adjustBalance('give')} className="btn btn-secondary btn-sm">Give</button>
+            <button type="button" disabled={busy} onClick={() => adjustBalance('take')} className="btn btn-secondary btn-sm">Take</button>
+            <button type="button" disabled={busy} onClick={() => adjustBalance('set')} className="btn btn-secondary btn-sm">Set</button>
           </div>
-        </Card>
+        </Instrument>
       </div>
       )}
 
       {activeTab === 'permissions' && (
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <Card title="Permission group" icon={UserCog} padded>
-          <select
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <Instrument label="GROUP" className="h-fit">
+          <h3 className="section-title mb-4">Permission group</h3>
+          <label htmlFor="pmp-group" className="sr-only">Permission group</label>
+          <Select
+            id="pmp-group"
             value={permInfo?.group ?? ''}
             disabled={busy || groups.length === 0}
             onChange={(e) => changeGroup(e.target.value)}
-            className="w-full text-[13px] px-2.5 py-1.5 rounded-[6px] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] outline-none focus:border-[var(--mc-cyan-400)] disabled:opacity-50"
           >
             <option value="" disabled>
               {groups.length === 0 ? 'Loading groups…' : 'Select group'}
@@ -908,157 +928,191 @@ export default function PlayerManagementPanel({ username, activeTab, canSeeRepor
             {groups.map((g) => (
               <option key={g.name} value={g.name}>{g.name}</option>
             ))}
-          </select>
-        </Card>
+          </Select>
+        </Instrument>
 
-        <Card title="Individual permissions" icon={Shield} padded>
-          <form onSubmit={addPermission} className="flex gap-1.5 mb-3">
+        <Instrument label="PERMISSIONS">
+          <h3 className="section-title mb-4">Individual permissions</h3>
+          <form onSubmit={addPermission} className="mb-4 flex flex-wrap items-center gap-2">
+            <label htmlFor="pmp-perm" className="sr-only">Permission node</label>
             <input
+              id="pmp-perm"
               value={newPermission}
               onChange={(e) => setNewPermission(e.target.value)}
               placeholder="neoessentials.some.permission"
-              className="flex-1 font-data text-[12px] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] rounded-[6px] px-2.5 py-1.5 outline-none focus:border-[var(--mc-cyan-400)]"
+              className="field field--sm mono min-w-0 flex-1"
             />
-            <button type="submit" disabled={busy} className="flex items-center gap-1 text-[12px] px-2.5 py-1.5 rounded-[6px] bg-[var(--mc-cyan-500)] text-[#0a1620] font-medium hover:bg-[var(--mc-cyan-400)] disabled:opacity-50 transition-colors">
-              <Plus size={12} /> Add
+            <button type="submit" disabled={busy} className="btn btn-primary btn-sm">
+              Add
             </button>
           </form>
-          <div className="flex flex-col gap-1 max-h-48 overflow-y-auto">
-            {(permInfo?.permissions ?? []).length === 0 && (
-              <div className="text-[12px] text-[var(--mc-text-muted)]">No individual permission overrides — only the group's permissions apply.</div>
-            )}
-            {(permInfo?.permissions ?? []).map((perm) => (
-              <div key={perm} className="flex items-center justify-between font-data text-[12px] px-2 py-1 rounded-[5px] bg-[var(--mc-bg-surface-raised)]">
-                <span className="break-all">{perm}</span>
-                <button disabled={busy} onClick={() => removePermission(perm)} className="text-[var(--mc-text-muted)] hover:text-[var(--mc-ember-500)] shrink-0 ml-2">
-                  <X size={13} />
-                </button>
-              </div>
-            ))}
-          </div>
-        </Card>
+          {(permInfo?.permissions ?? []).length === 0 ? (
+            <p className="text-[13px] text-ink-2">No individual permission overrides: only the group's permissions apply.</p>
+          ) : (
+            <Rows className="max-h-48 overflow-y-auto border-t border-rule">
+              {(permInfo?.permissions ?? []).map((perm) => (
+                <Row key={perm} columns="minmax(0,1fr) auto" className="!min-h-0 items-center py-1.5">
+                  <span className="mono break-all text-[13px]">{perm}</span>
+                  <button type="button" disabled={busy} onClick={() => removePermission(perm)} className="btn btn-ghost btn-sm">
+                    Remove
+                  </button>
+                </Row>
+              ))}
+            </Rows>
+          )}
+        </Instrument>
       </div>
       )}
 
       {activeTab === 'inventory' && (
-      <div className="grid grid-cols-1 gap-4 max-w-lg">
-        <Card title="Inventory" icon={Backpack} padded>
-          {inventory?.error && <div className="text-[12px] text-[var(--mc-text-muted)]">{inventory.error}</div>}
+      <div className="max-w-lg">
+        <Panel title="Inventory" meta={`${inventorySlots.length} STACKS`} bodyClassName="">
+          {inventory?.error && <Notice tone="note" className="mt-3">{inventory.error}</Notice>}
           {!inventory?.error && inventorySlots.length === 0 && (
-            <div className="text-[12px] text-[var(--mc-text-muted)]">No items, or inventory data isn't available for this player.</div>
+            <EmptyState className="pt-4" code="NO ITEMS ON FILE">
+              No items, or inventory data isn't available for this player.
+            </EmptyState>
           )}
           {inventorySlots.length > 0 && (
-            <div className="flex flex-col gap-1 max-h-48 overflow-y-auto font-data text-[12px]">
-              {inventorySlots.map((item, i) => (
-                <div key={i} className="flex items-center justify-between px-2 py-1 rounded-[5px] bg-[var(--mc-bg-surface-raised)]">
-                  <span>{item.displayName ?? item.id}</span>
-                  <span className="text-[var(--mc-text-muted)]">×{item.count ?? 1}</span>
-                </div>
-              ))}
+            <div className="max-h-48 overflow-y-auto">
+              <Board dense density="compact" scroll={false}>
+                <thead>
+                  <tr>
+                    <th>Item</th>
+                    <th className="num">Qty</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {inventorySlots.map((item, i) => (
+                    <tr key={i}>
+                      <td className="mono">{item.displayName ?? item.id}</td>
+                      <td className="num">×{item.count ?? 1}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </Board>
             </div>
           )}
-        </Card>
+        </Panel>
       </div>
       )}
 
       {activeTab === 'staff' && (
-      <div className="grid grid-cols-1 gap-4 mt-4">
-        <Card title={`Moderation history (${bans.length + mutes.length + kicks.length + warns.length})`} icon={ShieldBan} padded>
-          <div className="flex flex-col gap-3 max-h-72 overflow-y-auto text-[12px]">
-            {bans.map((b) => (
-              <div key={b.id} className="flex items-center justify-between px-2 py-1.5 rounded-[5px] bg-[var(--mc-bg-surface-raised)]">
-                <div>
-                  <span className={b.active ? 'text-[var(--mc-ember-500)]' : 'text-[var(--mc-text-muted)]'}>
-                    {b.active ? 'Banned' : 'Ban (lifted)'}
+      <div className="mt-12">
+        <Panel
+          title="Moderation history"
+          meta={`${bans.length + mutes.length + kicks.length + warns.length} RECORDS`}
+          bodyClassName=""
+        >
+          {bans.length + mutes.length + kicks.length + warns.length === 0 ? (
+            <EmptyState className="pt-4" code="CLEAN RECORD">
+              No moderation history on file.
+            </EmptyState>
+          ) : (
+            <Rows className="max-h-72 overflow-y-auto">
+              {bans.map((b) => (
+                <Row key={b.id} status={b.active ? 'banned' : 'lifted'} columns="auto minmax(0,1fr) auto" className="items-center">
+                  <Phase compact status={b.active ? 'banned' : 'lifted'} label={b.active ? 'Banned' : 'Ban (lifted)'} code={b.active ? 'BAN' : 'LFT'} />
+                  <span className="min-w-0 text-[14px]">
+                    {b.reason} <span className="readout text-ink-2">· by {b.bannedBy}</span>
                   </span>
-                  {': '}{b.reason} <span className="text-[var(--mc-text-muted)]">— by {b.bannedBy}</span>
-                </div>
-                {b.active && (
-                  <button disabled={busy} onClick={() => doUnban(b.playerId)} className="text-[11px] px-2 py-1 rounded-[5px] border border-[var(--mc-border-strong)] hover:bg-[var(--mc-bg-surface)] shrink-0 ml-2 transition-colors">
-                    Unban
+                  {b.active ? (
+                    <button type="button" disabled={busy} onClick={() => doUnban(b.playerId)} className="btn btn-secondary btn-sm">
+                      Unban
+                    </button>
+                  ) : <span />}
+                </Row>
+              ))}
+              {mutes.map((m) => (
+                <Row key={m.id} status={m.active ? 'muted' : 'lifted'} columns="auto minmax(0,1fr)" className="items-center">
+                  <Phase compact status={m.active ? 'muted' : 'lifted'} label={m.active ? 'Muted' : 'Mute (lifted)'} code={m.active ? 'MUT' : 'LFT'} />
+                  <span className="min-w-0 text-[14px]">
+                    {m.reason ? `${m.reason} ` : ''}<span className="readout text-ink-2">· by {m.mutedBy}</span>
+                  </span>
+                </Row>
+              ))}
+              {kicks.map((k) => (
+                <Row key={k.id} status="kicked" columns="auto minmax(0,1fr)" className="items-center">
+                  <Phase compact status="kicked" />
+                  <span className="min-w-0 text-[14px]">
+                    {k.reason} <span className="readout text-ink-2">· by {k.kickedBy}</span>
+                  </span>
+                </Row>
+              ))}
+              {warns.map((w) => (
+                <Row key={w.id} status="warned" columns="auto minmax(0,1fr) auto" className="items-center">
+                  <Phase compact status="warned" />
+                  <span className="min-w-0 text-[14px]">
+                    {w.reason} <span className="readout text-ink-2">· by {w.warnedBy}</span>
+                  </span>
+                  <button type="button" disabled={busy} onClick={() => doRemoveWarn(w.id)} className="btn btn-ghost btn-sm">
+                    Remove
                   </button>
-                )}
-              </div>
-            ))}
-            {mutes.map((m) => (
-              <div key={m.id} className="px-2 py-1.5 rounded-[5px] bg-[var(--mc-bg-surface-raised)]">
-                <span className={m.active ? 'text-[var(--mc-purple-400)]' : 'text-[var(--mc-text-muted)]'}>
-                  {m.active ? 'Muted' : 'Mute (lifted)'}
-                </span>
-                {m.reason ? `: ${m.reason}` : ''} <span className="text-[var(--mc-text-muted)]">— by {m.mutedBy}</span>
-              </div>
-            ))}
-            {kicks.map((k) => (
-              <div key={k.id} className="px-2 py-1.5 rounded-[5px] bg-[var(--mc-bg-surface-raised)]">
-                Kicked: {k.reason} <span className="text-[var(--mc-text-muted)]">— by {k.kickedBy}</span>
-              </div>
-            ))}
-            {warns.map((w) => (
-              <div key={w.id} className="flex items-center justify-between px-2 py-1.5 rounded-[5px] bg-[var(--mc-bg-surface-raised)]">
-                <div>Warned: {w.reason} <span className="text-[var(--mc-text-muted)]">— by {w.warnedBy}</span></div>
-                <button disabled={busy} onClick={() => doRemoveWarn(w.id)} className="text-[11px] px-2 py-1 rounded-[5px] border border-[var(--mc-border-strong)] hover:bg-[var(--mc-bg-surface)] shrink-0 ml-2 transition-colors">
-                  Remove
-                </button>
-              </div>
-            ))}
-            {bans.length + mutes.length + kicks.length + warns.length === 0 && (
-              <div className="text-[var(--mc-text-muted)]">No moderation history on file.</div>
-            )}
-          </div>
-        </Card>
+                </Row>
+              ))}
+            </Rows>
+          )}
+        </Panel>
       </div>
       )}
 
       {activeTab === 'notes' && (
-      <div className="grid grid-cols-1 gap-4 max-w-lg">
-        <Card title="Notes" icon={StickyNote} padded>
-          <form onSubmit={addNote} className="flex gap-1.5 mb-3">
+      <div className="flex max-w-lg flex-col gap-12">
+        <Instrument label="NOTES">
+          <h3 className="section-title mb-4">Notes</h3>
+          <form onSubmit={addNote} className="mb-4 flex flex-wrap items-center gap-2">
+            <label htmlFor="pmp-note" className="sr-only">New note</label>
             <input
+              id="pmp-note"
               value={newNote}
               onChange={(e) => setNewNote(e.target.value)}
               placeholder="Add a private admin note…"
-              className="flex-1 text-[13px] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] rounded-[6px] px-2.5 py-1.5 outline-none focus:border-[var(--mc-cyan-400)]"
+              className="field field--sm min-w-0 flex-1"
             />
-            <button type="submit" disabled={busy} className="text-[12px] px-2.5 py-1.5 rounded-[6px] bg-[var(--mc-cyan-500)] text-[#0a1620] font-medium hover:bg-[var(--mc-cyan-400)] disabled:opacity-50 transition-colors">
+            <button type="submit" disabled={busy} className="btn btn-primary btn-sm">
               Add
             </button>
           </form>
-          <div className="flex flex-col gap-1.5 max-h-48 overflow-y-auto">
-            {notes.length === 0 && <div className="text-[12px] text-[var(--mc-text-muted)]">No notes yet.</div>}
-            {notes.map((n) => (
-              <div key={n.id} className="flex items-start justify-between text-[12px] px-2 py-1.5 rounded-[5px] bg-[var(--mc-bg-surface-raised)]">
-                <div>
-                  <div>{n.text}</div>
-                  <div className="text-[var(--mc-text-muted)] mt-0.5">— {n.authorName}</div>
-                </div>
-                <button disabled={busy} onClick={() => doRemoveNote(n.id)} className="text-[var(--mc-text-muted)] hover:text-[var(--mc-ember-500)] shrink-0 ml-2">
-                  <X size={13} />
-                </button>
-              </div>
-            ))}
-          </div>
-        </Card>
+          {notes.length === 0 ? (
+            <p className="text-[13px] text-ink-2">No notes yet.</p>
+          ) : (
+            <Rows className="max-h-48 overflow-y-auto border-t border-rule">
+              {notes.map((n) => (
+                <Row key={n.id} columns="minmax(0,1fr) auto" className="!min-h-0 items-start py-2">
+                  <div className="min-w-0 text-[14px]">
+                    <div className="break-words">{n.text}</div>
+                    <div className="readout mt-0.5 text-ink-2">· {n.authorName}</div>
+                  </div>
+                  <button type="button" disabled={busy} onClick={() => doRemoveNote(n.id)} className="btn btn-ghost btn-sm">
+                    Remove
+                  </button>
+                </Row>
+              ))}
+            </Rows>
+          )}
+        </Instrument>
 
         {canSeeReports && (
-          <Card title="Reports" icon={Flag} padded>
-            <div className="flex flex-col gap-1.5 max-h-64 overflow-y-auto">
-              {reports.length === 0 && (
-                <div className="text-[12px] text-[var(--mc-text-muted)]">No reports filed against this player.</div>
-              )}
-              {reports.map((rep) => (
-                <div key={rep.id} className="text-[12px] px-2 py-1.5 rounded-[5px] bg-[var(--mc-bg-surface-raised)]">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-medium">{rep.reporterName}</span>
-                    <Badge variant={rep.status === 'PENDING' ? 'ember' : rep.status === 'REVIEWED' ? 'moss' : 'neutral'}>
-                      {rep.status.toLowerCase()}
-                    </Badge>
-                  </div>
-                  <div className="mt-0.5 text-[var(--mc-text-secondary)] break-words">{rep.reason}</div>
-                  <div className="text-[var(--mc-text-muted)] mt-0.5">{new Date(rep.timestamp).toLocaleString()}</div>
-                </div>
-              ))}
-            </div>
-          </Card>
+          <Panel title="Reports" meta={`${reports.length} FILED`} bodyClassName="">
+            {reports.length === 0 ? (
+              <EmptyState className="pt-4" code="NO REPORTS FILED">
+                No reports filed against this player.
+              </EmptyState>
+            ) : (
+              <Rows className="max-h-64 overflow-y-auto">
+                {reports.map((rep) => (
+                  <Row key={rep.id} status={REPORT_STATUS[rep.status]} columns="minmax(0,1fr) auto" className="items-start py-2">
+                    <div className="min-w-0 text-[14px]">
+                      <span className="callsign">{rep.reporterName}</span>
+                      <div className="mt-0.5 break-words text-ink-2">{rep.reason}</div>
+                      <div className="readout mt-0.5 text-ink-2">{new Date(rep.timestamp).toLocaleString()}</div>
+                    </div>
+                    <Phase compact status={REPORT_STATUS[rep.status]} />
+                  </Row>
+                ))}
+              </Rows>
+            )}
+          </Panel>
         )}
       </div>
       )}

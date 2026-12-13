@@ -1,7 +1,7 @@
 import { Head, router } from '@inertiajs/react';
 import { useState } from 'react';
 import InstallLayout from '@/Layouts/InstallLayout';
-import { Database, ArrowRight } from 'lucide-react';
+import { PendingLabel } from '@/Components/Station';
 
 export default function Migrate() {
     const [running, setRunning] = useState(false);
@@ -16,9 +16,9 @@ export default function Migrate() {
 
     return (
         <InstallLayout step={3} title="Set up the database" subtitle="Creates every table this dashboard needs.">
-            <Head title="Setup — Database" />
+            <Head title="Setup · Database" />
 
-            <p className="mb-5 text-[13px] text-[var(--mc-text-secondary)]">
+            <p className="mb-6 text-ink-2">
                 This runs the app's migrations against the database connection you just configured. Safe to run more than
                 once if something fails partway through.
             </p>
@@ -26,11 +26,16 @@ export default function Migrate() {
             <button
                 onClick={run}
                 disabled={running}
-                className="btn-pop flex w-full items-center justify-center gap-2 rounded-[var(--radius)] bg-[var(--mc-cyan-500)] px-4 py-2.5 text-sm font-semibold text-[#0a1620] transition hover:bg-[var(--mc-cyan-400)] disabled:opacity-50"
+                aria-busy={running}
+                className="btn btn-primary btn-block"
             >
-                <Database size={15} />
-                {running ? 'Running migrations…' : 'Run migrations'}
-                {!running && <ArrowRight size={15} />}
+                {running ? (
+                    <PendingLabel>Running migrations</PendingLabel>
+                ) : (
+                    <>
+                        Run migrations <span className="btn-glyph" aria-hidden="true">→</span>
+                    </>
+                )}
             </button>
         </InstallLayout>
     );

@@ -6,6 +6,12 @@ import {
     useRef,
 } from 'react';
 
+/**
+ * Ground Station text field (.field): --bg-deep fill, --rule-strong hairline, 44px tall,
+ * accent border + ring on focus, 3px danger bar when aria-invalid="true".
+ * Pass `aria-invalid` when the field has an error. Add "field--sm" for 40px, or
+ * "mono" for ids, UUIDs, coordinates and commands.
+ */
 export default forwardRef(function TextInput(
     {
         type = 'text',
@@ -27,15 +33,5 @@ export default forwardRef(function TextInput(
         }
     }, [isFocused]);
 
-    return (
-        <input
-            {...props}
-            type={type}
-            className={
-                'rounded-[var(--radius)] border-[var(--mc-border)] bg-[var(--mc-bg-surface-raised)] text-[var(--mc-text-primary)] shadow-sm placeholder:text-[var(--mc-text-muted)] focus:border-[var(--mc-cyan-500)] focus:ring-[var(--mc-cyan-500)] ' +
-                className
-            }
-            ref={localRef}
-        />
-    );
+    return <input {...props} type={type} className={`field ${className}`} ref={localRef} />;
 });

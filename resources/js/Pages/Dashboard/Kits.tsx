@@ -1,29 +1,24 @@
 import { Head } from '@inertiajs/react';
 import DashboardLayout from '@/Layouts/DashboardLayout';
-import Card from '@/Components/Dashboard/Card';
-import PageHeading from '@/Components/Dashboard/PageHeading';
-import Badge from '@/Components/Dashboard/Badge';
+import {
+  ChartBand,
+  Panel,
+  Board,
+  Stat,
+  ReadoutStrip,
+  StateWord,
+  Callsign,
+  EmptyState,
+  Notice,
+} from '@/Components/Station';
 import type { Kit, KitStats } from '@/types/minecraft';
-import { Package, CheckCircle2, Lock, Timer, Hash, LucideIcon } from 'lucide-react';
 
 interface Props {
   kits: Kit[];
   stats: KitStats;
 }
 
-const KIT_STAT_ICONS: [string, LucideIcon][] = [
-  ['Total', Package],
-  ['Enabled', CheckCircle2],
-  ['With permission', Lock],
-  ['With cooldown', Timer],
-  ['With use limit', Hash],
-];
-
-// Same alternating cyan/purple badge treatment as the Overview stat cards.
-const STAT_ACCENTS = [
-  { fg: 'text-[var(--mc-cyan-400)]', bg: 'bg-[var(--mc-cyan-50)]' },
-  { fg: 'text-[var(--mc-purple-400)]', bg: 'bg-[var(--mc-purple-50)]' },
-];
+const KIT_STAT_LABELS = ['Total', 'Enabled', 'With permission', 'With cooldown', 'With use limit'];
 
 export default function Kits({ kits, stats }: Props) {
   const values: Record<string, number> = {
@@ -37,62 +32,55 @@ export default function Kits({ kits, stats }: Props) {
   return (
     <DashboardLayout>
       <Head title="Kits" />
-      <PageHeading
+      <ChartBand
         title="Kits"
-        icon={Package}
-        subtitle="Read-only — the mod doesn't expose a dashboard API to create/edit kits yet. Configure kits in-game or via kits.json."
+        kicker={`KITS · ${stats.total} TOTAL · ${stats.enabled} ENABLED`}
+        subtitle="Configure kits in-game or via kits.json."
       />
 
-      <div className="grid grid-cols-5 gap-3 mb-5">
-        {KIT_STAT_ICONS.map(([label, Icon], i) => {
-          const { fg, bg } = STAT_ACCENTS[i % STAT_ACCENTS.length];
-          return (
-            <div
-              key={label}
-              className="dash-card dash-card-interactive p-3 flex items-start gap-2.5"
-            >
-              <span className={`h-7 w-7 rounded-[7px] shrink-0 flex items-center justify-center ${bg} ${fg}`}>
-                <Icon size={14} strokeWidth={2} />
-              </span>
-              <div className="min-w-0">
-                <div className="text-[11px] text-[var(--mc-text-muted)] mb-0.5">{label}</div>
-                <div className="font-data text-[18px] font-semibold leading-none">{values[label]}</div>
-              </div>
-            </div>
-          );
-        })}
-      </div>
+      <Notice tone="note" code="READ ONLY" className="mb-8">
+        The mod doesn't expose a dashboard API to create or edit kits yet.
+      </Notice>
 
-      <Card title={`${kits.length} kit${kits.length === 1 ? '' : 's'}`} icon={Package}>
-        {kits.length === 0 && (
-          <div className="px-4 py-8 text-center text-[13px] text-[var(--mc-text-muted)]">
-            No kits configured yet.
-          </div>
-        )}
-        {kits.map((kit) => (
-          <div
-            key={kit.name}
-            className="flex items-center px-4 py-2.5 border-b border-[var(--mc-border)] last:border-0 text-[13px] transition-colors hover:bg-[var(--mc-bg-surface-raised)]"
-          >
-            <Badge variant={kit.enabled ? 'moss' : 'neutral'} dot={kit.enabled} className="mr-3">
-              {kit.enabled ? 'enabled' : 'disabled'}
-            </Badge>
-            <span className="flex-1">
-              <span className="font-medium">{kit.displayName}</span>
-              {kit.displayName !== kit.name && (
-                <span className="text-[var(--mc-text-muted)] font-data text-[12px] ml-2">{kit.name}</span>
-              )}
-            </span>
-            <span className="text-[12px] text-[var(--mc-text-muted)] mr-3">{kit.itemCount} items</span>
-            <span className="text-[12px] text-[var(--mc-text-muted)] mr-3">{kit.cooldownDisplay}</span>
-            {kit.permission && (
-              <Badge variant="cyan" className="font-data">
-                {kit.permission}
-              </Badge>
-            )}
-          </div>
+      <ReadoutStrip className="mb-12">
+        {KIT_STAT_LABELS.map((label) => (
+          <Stat key={label} label={label} value={values[label]} />
         ))}
-      </Card>
+      </ReadoutStrip>
+
+      <Panel title="Kits" meta={`${kits.length} KIT${kits.length === 1 ? '' : 'S'}`} bodyClassName="">
+        {kits.length === 0 ? (
+          <EmptyState code="NO KITS CONFIGURED" className="pt-4">No kits configured yet.</EmptyState>
+        ) : (
+          <Board density="compact" minWidth={640}>
+            <thead>
+              <tr>
+                <th scope="col">State</th>
+                <th scope="col">Kit</th>
+                <th scope="col" className="num">Items</th>
+                <th scope="col">Cooldown</th>
+                <th scope="col">Permission</th>
+              </tr>
+            </thead>
+            <tbody>
+              {kits.map((kit) => (
+                <tr key={kit.name}>
+                  <td>
+                    <StateWord tone={kit.enabled ? 'ok' : 'off'} code={kit.enabled ? 'ENABLED' : 'DISABLED'} />
+                  </td>
+                  <td>
+                    <span className="font-semibold">{kit.displayName}</span>
+                    {kit.displayName !== kit.name && <Callsign className="ml-2 text-[12px] text-ink-2">{kit.name}</Callsign>}
+                  </td>
+                  <td className="num">{kit.itemCount}</td>
+                  <td className="mono text-[13px]">{kit.cooldownDisplay}</td>
+                  <td>{kit.permission ? <span className="mono text-[13px]">{kit.permission}</span> : <span className="text-ink-2">None</span>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </Board>
+        )}
+      </Panel>
     </DashboardLayout>
   );
 }

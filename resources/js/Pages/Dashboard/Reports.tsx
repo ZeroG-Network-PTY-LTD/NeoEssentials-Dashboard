@@ -1,21 +1,13 @@
 import { Head, router } from '@inertiajs/react';
 import DashboardLayout from '@/Layouts/DashboardLayout';
-import Card from '@/Components/Dashboard/Card';
 import PageHeading from '@/Components/Dashboard/PageHeading';
-import Badge from '@/Components/Dashboard/Badge';
+import { Panel, Rows, Row, RowAside, Phase, Callsign, EmptyState, Switchbank, REPORT_STATUS } from '@/Components/Station';
 import type { ReportEntry, ReportStatus } from '@/types/minecraft';
-import { Flag, Check, X } from 'lucide-react';
 
 interface Props {
   reports: ReportEntry[];
   showingAll: boolean;
 }
-
-const STATUS_BADGE: Record<ReportStatus, 'ember' | 'moss' | 'neutral'> = {
-  PENDING: 'ember',
-  REVIEWED: 'moss',
-  DISMISSED: 'neutral',
-};
 
 export default function Reports({ reports, showingAll }: Props) {
   const review = (id: string, status: ReportStatus) => {
@@ -29,83 +21,72 @@ export default function Reports({ reports, showingAll }: Props) {
       <Head title="Reports" />
       <PageHeading
         title="Reports"
-        icon={Flag}
+        kicker={`MODERATION · ${pendingCount} PENDING`}
         count={reports.length}
         subtitle="Player-filed reports from the in-game /report command."
         action={
-          <div className="flex gap-1.5 rounded-[var(--radius)] border border-[var(--mc-border-strong)] p-0.5">
-            <button
-              onClick={() => router.get(route('dashboard.reports.index'), { all: false })}
-              className={`text-[12px] px-2.5 py-1 rounded-[6px] transition-colors ${
-                !showingAll ? 'bg-[var(--mc-cyan-500)] text-[#0a1620]' : 'text-[var(--mc-text-secondary)] hover:bg-[var(--mc-bg-surface-raised)]'
-              }`}
-            >
-              Pending{pendingCount > 0 ? ` (${pendingCount})` : ''}
-            </button>
-            <button
-              onClick={() => router.get(route('dashboard.reports.index'), { all: true })}
-              className={`text-[12px] px-2.5 py-1 rounded-[6px] transition-colors ${
-                showingAll ? 'bg-[var(--mc-cyan-500)] text-[#0a1620]' : 'text-[var(--mc-text-secondary)] hover:bg-[var(--mc-bg-surface-raised)]'
-              }`}
-            >
-              All
-            </button>
-          </div>
+          <Switchbank
+            label="Show reports"
+            size="sm"
+            value={showingAll ? 'all' : 'pending'}
+            onChange={(v) => router.get(route('dashboard.reports.index'), { all: v === 'all' })}
+            options={[
+              { value: 'pending', label: `Pending${pendingCount > 0 ? ` (${pendingCount})` : ''}` },
+              { value: 'all', label: 'All' },
+            ]}
+          />
         }
       />
 
-      <div className="mb-5">
-        <Card title={`${reports.length} report${reports.length === 1 ? '' : 's'}`} icon={Flag}>
-          {reports.length === 0 && (
-            <div className="px-4 py-8 text-center text-[13px] text-[var(--mc-text-muted)]">
-              {showingAll ? 'No reports on file.' : 'No pending reports.'}
-            </div>
-          )}
-          {reports.map((r) => (
-            <div
-              key={r.id}
-              className="flex items-start gap-3 px-4 py-3 border-b border-[var(--mc-border)] last:border-0 text-[13px] transition-colors hover:bg-[var(--mc-bg-surface-raised)]"
-            >
-              <Badge variant={STATUS_BADGE[r.status]}>{r.status.toLowerCase()}</Badge>
-              <div className="flex-1 min-w-0">
-                <div>
-                  <span className="font-medium">{r.reporterName}</span>
-                  <span className="text-[var(--mc-text-muted)]"> reported </span>
-                  <span className="font-medium">{r.targetName}</span>
+      <Panel title="Report queue" meta={`${reports.length} REPORT${reports.length === 1 ? '' : 'S'}`} bodyClassName="">
+        {reports.length === 0 ? (
+          <EmptyState code={showingAll ? 'NO REPORTS FILED' : 'NO PENDING REPORTS'} className="pt-4">
+            {showingAll ? 'No reports on file.' : 'No pending reports.'}
+          </EmptyState>
+        ) : (
+          <Rows>
+            {reports.map((r) => (
+              <Row
+                key={r.id}
+                status={REPORT_STATUS[r.status]}
+                columns="auto minmax(0,1fr) auto"
+                className="items-start"
+              >
+                <Phase compact status={REPORT_STATUS[r.status]} />
+                <div className="min-w-0">
+                  <p>
+                    <Callsign>{r.reporterName}</Callsign>
+                    <span className="text-ink-2"> reported </span>
+                    <Callsign>{r.targetName}</Callsign>
+                  </p>
+                  <p className="mt-0.5 break-words text-sm text-ink-2">{r.reason}</p>
+                  <p className="readout mt-1 text-ink-2">
+                    {new Date(r.timestamp).toLocaleString()}
+                    {r.status !== 'PENDING' && r.reviewedBy && (
+                      <>
+                        {' '}
+                        · {r.status === 'DISMISSED' ? 'Dismissed' : 'Reviewed'} by {r.reviewedBy} · {new Date(r.reviewedAt).toLocaleString()}
+                      </>
+                    )}
+                  </p>
                 </div>
-                <div className="mt-0.5 text-[12.5px] text-[var(--mc-text-secondary)] break-words">{r.reason}</div>
-                <div className="mt-1 text-[11px] text-[var(--mc-text-muted)]">
-                  {new Date(r.timestamp).toLocaleString()}
-                  {r.status !== 'PENDING' && r.reviewedBy && (
-                    <>
-                      {' '}
-                      · {r.status === 'DISMISSED' ? 'Dismissed' : 'Reviewed'} by {r.reviewedBy} · {new Date(r.reviewedAt).toLocaleString()}
-                    </>
-                  )}
-                </div>
-              </div>
-              {r.status === 'PENDING' && (
-                <div className="flex gap-1.5 shrink-0">
-                  <button
-                    onClick={() => review(r.id, 'REVIEWED')}
-                    className="flex items-center gap-1.5 text-[12px] px-2.5 py-1 rounded-[var(--radius)] bg-[var(--mc-moss-500)] text-white transition-colors hover:bg-[var(--mc-moss-600,var(--mc-moss-500))]"
-                  >
-                    <Check size={12} strokeWidth={2} />
-                    Reviewed
-                  </button>
-                  <button
-                    onClick={() => review(r.id, 'DISMISSED')}
-                    className="flex items-center gap-1.5 text-[12px] px-2.5 py-1 rounded-[var(--radius)] border border-[var(--mc-border-strong)] hover:bg-[var(--mc-bg-surface-raised)] transition-colors"
-                  >
-                    <X size={12} strokeWidth={2} />
-                    Dismiss
-                  </button>
-                </div>
-              )}
-            </div>
-          ))}
-        </Card>
-      </div>
+                {r.status === 'PENDING' ? (
+                  <RowAside>
+                    <button onClick={() => review(r.id, 'REVIEWED')} className="btn btn-ok btn-sm">
+                      Reviewed
+                    </button>
+                    <button onClick={() => review(r.id, 'DISMISSED')} className="btn btn-secondary btn-sm">
+                      Dismiss
+                    </button>
+                  </RowAside>
+                ) : (
+                  <span />
+                )}
+              </Row>
+            ))}
+          </Rows>
+        )}
+      </Panel>
     </DashboardLayout>
   );
 }

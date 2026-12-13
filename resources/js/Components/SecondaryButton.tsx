@@ -1,22 +1,22 @@
 import { ButtonHTMLAttributes } from 'react';
+import type { ButtonSize } from './PrimaryButton';
 
+const SIZE: Record<ButtonSize, string> = { sm: 'btn-sm', lg: 'btn-lg' };
+
+/** Secondary action: hairline --rule-strong border, transparent fill. Defaults to type="button". */
 export default function SecondaryButton({
     type = 'button',
     className = '',
-    disabled,
+    size,
+    block = false,
     children,
     ...props
-}: ButtonHTMLAttributes<HTMLButtonElement>) {
+}: ButtonHTMLAttributes<HTMLButtonElement> & { size?: ButtonSize; block?: boolean }) {
     return (
         <button
             {...props}
             type={type}
-            className={
-                `hover-lift inline-flex items-center rounded-md border border-[var(--mc-border-strong)] bg-[var(--mc-bg-surface-raised)] px-4 py-2 text-xs font-semibold uppercase tracking-widest text-[var(--mc-text-secondary)] shadow-sm transition duration-150 ease-in-out hover:bg-[var(--mc-bg-surface)] focus:outline-none focus:ring-2 focus:ring-[var(--mc-cyan-500)] focus:ring-offset-2 focus:ring-offset-[var(--mc-bg-surface)] disabled:opacity-25 ${
-                    disabled && 'opacity-25'
-                } ` + className
-            }
-            disabled={disabled}
+            className={`btn btn-secondary ${size ? SIZE[size] : ''} ${block ? 'btn-block' : ''} ${className}`}
         >
             {children}
         </button>

@@ -2,7 +2,7 @@ import InputError from '@/Components/InputError';
 import InputLabel from '@/Components/InputLabel';
 import PrimaryButton from '@/Components/PrimaryButton';
 import TextInput from '@/Components/TextInput';
-import { Transition } from '@headlessui/react';
+import { Instrument } from '@/Components/Station';
 import { useForm } from '@inertiajs/react';
 import { FormEventHandler, useRef } from 'react';
 
@@ -49,23 +49,21 @@ export default function UpdatePasswordForm({
     };
 
     return (
-        <section className={className}>
+        <Instrument label="PASSWORD" className={className}>
             <header>
-                <h2 className="font-display text-[14px] font-semibold text-[var(--mc-text-primary)]">
-                    Update Password
-                </h2>
+                <h2 className="section-title">Update password</h2>
 
-                <p className="mt-1 text-[13px] text-[var(--mc-text-muted)]">
+                <p className="mt-1 text-ink-2">
                     Ensure your account is using a long, random password to stay
                     secure.
                 </p>
             </header>
 
-            <form onSubmit={updatePassword} className="mt-6 space-y-6">
+            <form onSubmit={updatePassword} className="mt-5 space-y-5 border-t border-rule pt-5">
                 <div>
                     <InputLabel
                         htmlFor="current_password"
-                        value="Current Password"
+                        value="Current password"
                     />
 
                     <TextInput
@@ -75,8 +73,9 @@ export default function UpdatePasswordForm({
                         onChange={(e) =>
                             setData('current_password', e.target.value)
                         }
+                        aria-invalid={!!errors.current_password}
                         type="password"
-                        className="mt-1 block w-full"
+                        className="mt-1.5 block w-full"
                         autoComplete="current-password"
                     />
 
@@ -87,15 +86,16 @@ export default function UpdatePasswordForm({
                 </div>
 
                 <div>
-                    <InputLabel htmlFor="password" value="New Password" />
+                    <InputLabel htmlFor="password" value="New password" />
 
                     <TextInput
                         id="password"
                         ref={passwordInput}
                         value={data.password}
                         onChange={(e) => setData('password', e.target.value)}
+                        aria-invalid={!!errors.password}
                         type="password"
-                        className="mt-1 block w-full"
+                        className="mt-1.5 block w-full"
                         autoComplete="new-password"
                     />
 
@@ -105,7 +105,7 @@ export default function UpdatePasswordForm({
                 <div>
                     <InputLabel
                         htmlFor="password_confirmation"
-                        value="Confirm Password"
+                        value="Confirm password"
                     />
 
                     <TextInput
@@ -114,8 +114,9 @@ export default function UpdatePasswordForm({
                         onChange={(e) =>
                             setData('password_confirmation', e.target.value)
                         }
+                        aria-invalid={!!errors.password_confirmation}
                         type="password"
-                        className="mt-1 block w-full"
+                        className="mt-1.5 block w-full"
                         autoComplete="new-password"
                     />
 
@@ -125,22 +126,17 @@ export default function UpdatePasswordForm({
                     />
                 </div>
 
-                <div className="flex items-center gap-4">
+                <div className="flex flex-wrap items-center gap-4">
                     <PrimaryButton disabled={processing}>Save</PrimaryButton>
 
-                    <Transition
-                        show={recentlySuccessful}
-                        enter="transition ease-in-out"
-                        enterFrom="opacity-0"
-                        leave="transition ease-in-out"
-                        leaveTo="opacity-0"
-                    >
-                        <p className="text-[13px] text-[var(--mc-text-muted)]">
-                            Saved.
+                    {recentlySuccessful && (
+                        <p role="status" className="state-word">
+                            <span className="lamp lamp--lg lamp--ok" aria-hidden="true" />
+                            <span className="code-micro text-ok">Saved</span>
                         </p>
-                    </Transition>
+                    )}
                 </div>
             </form>
-        </section>
+        </Instrument>
     );
 }

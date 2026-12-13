@@ -1,18 +1,14 @@
-export default function PageHeader({
-    eyebrow,
-    title,
-}: {
-    eyebrow: string;
-    title: string;
-}) {
+/**
+ * Header for a landing-page panel: a mono kicker over a sentence-case section title,
+ * closed by a --rule-strong line. Kept for existing call sites (props unchanged).
+ * The eyebrow is shown as written: pass machine data ("ZEROG NETWORK", "STEP 1")
+ * in uppercase yourself if it is a code.
+ */
+export default function PageHeader({ eyebrow, title }: { eyebrow: string; title: string }) {
     return (
-        <div>
-            <h2 className="mb-4 text-center text-xs font-medium uppercase tracking-widest text-[var(--mc-text-muted)]">
-                {eyebrow}
-            </h2>
-            <div className="mb-4 flex flex-col items-center border-b border-[var(--mc-cyan-500)]/40 pb-4 text-center">
-                <h1 className="font-display text-2xl font-semibold">{title}</h1>
-            </div>
+        <div className="mb-4 border-b border-rule-strong pb-3">
+            <p className="readout mb-1 text-ink-2">{eyebrow}</p>
+            <h2 className="section-title">{title}</h2>
         </div>
     );
 }

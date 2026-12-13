@@ -3,9 +3,14 @@ import { LucideIcon } from 'lucide-react';
 export interface SegmentedTabOption<T extends string> {
   id: T;
   label: string;
+  /** Accepted for compatibility; not drawn (Ground Station has no decorative icons). */
   icon?: LucideIcon;
 }
 
+/**
+ * Ground Station switchbank built from a radio group (one choice, arrow keys move it).
+ * The checked segment inverts; labels render mono uppercase. Props unchanged.
+ */
 export default function SegmentedTabs<T extends string>({
   tabs,
   value,
@@ -18,22 +23,11 @@ export default function SegmentedTabs<T extends string>({
   name: string;
 }) {
   return (
-    <div
-      role="radiogroup"
-      className="inline-flex flex-wrap overflow-hidden rounded-[var(--radius)] border border-[var(--mc-border-strong)]"
-    >
+    <div role="radiogroup" className="switchbank flex-wrap">
       {tabs.map((tab) => {
-        const Icon = tab.icon;
         const active = tab.id === value;
         return (
-          <label
-            key={tab.id}
-            className={`flex cursor-pointer items-center gap-1.5 border-r border-[var(--mc-border-strong)] px-3 py-1.5 text-[12.5px] font-medium transition-colors last:border-r-0 ${
-              active
-                ? 'text-[var(--mc-cyan-400)] shadow-[inset_0_0_0_1px_var(--mc-cyan-400)]'
-                : 'text-[var(--mc-text-secondary)] hover:bg-[var(--mc-bg-surface-raised)]'
-            }`}
-          >
+          <label key={tab.id}>
             <input
               type="radio"
               name={name}
@@ -41,7 +35,6 @@ export default function SegmentedTabs<T extends string>({
               onChange={() => onChange(tab.id)}
               className="sr-only"
             />
-            {Icon && <Icon size={13} strokeWidth={2} />}
             {tab.label}
           </label>
         );

@@ -1,11 +1,21 @@
 import { useState } from 'react';
 import { Head, useForm, router } from '@inertiajs/react';
 import DashboardLayout from '@/Layouts/DashboardLayout';
-import Card from '@/Components/Dashboard/Card';
-import PageHeading from '@/Components/Dashboard/PageHeading';
-import Badge from '@/Components/Dashboard/Badge';
+import {
+  ChartBand,
+  Panel,
+  Instrument,
+  Rows,
+  Row,
+  RowAside,
+  Phase,
+  Callsign,
+  Coords,
+  EmptyState,
+  FieldHead,
+  SubmitButton,
+} from '@/Components/Station';
 import type { Hologram, HologramStats } from '@/types/minecraft';
-import { Sparkles, PlusCircle, Eye, EyeOff, Pencil, Trash2, X } from 'lucide-react';
 
 interface Props {
   holograms: Hologram[];
@@ -50,7 +60,7 @@ export default function Holograms({ holograms, stats }: Props) {
       put(route('dashboard.holograms.update', editingId), { onSuccess: () => startCreate() });
     } else {
       // The backend now despawns-and-replaces in place on an id collision (fixed earlier this
-      // session — nothing orphans), but from the user's side it's still silent data loss: an
+      // session, nothing orphans), but from the user's side it's still silent data loss: an
       // existing hologram's position/text/visibility vanishes with zero warning, unlike destroy()
       // just below, which always confirms first.
       if (holograms.some((h) => h.id === data.id) && !confirm(`A hologram named '${data.id}' already exists. Replace it?`)) {
@@ -82,160 +92,151 @@ export default function Holograms({ holograms, stats }: Props) {
   return (
     <DashboardLayout>
       <Head title="Holograms" />
-      <PageHeading
+      <ChartBand
         title="Holograms"
-        icon={Sparkles}
-        subtitle={`${stats.total} total · ${stats.visible} visible · ${stats.animated} animated · ${stats.shopHolograms} shop`}
+        kicker={`HOLOGRAMS · ${stats.total} TOTAL · ${stats.visible} VISIBLE · ${stats.animated} ANIMATED · ${stats.shopHolograms} SHOP`}
       />
 
-      <div className="grid grid-cols-[1fr_340px] gap-5">
-        <Card title={`${holograms.length} hologram${holograms.length === 1 ? '' : 's'}`} icon={Sparkles}>
-          {holograms.length === 0 && (
-            <div className="px-4 py-8 text-center text-[13px] text-[var(--mc-text-muted)]">No holograms yet.</div>
-          )}
-          {holograms.map((h) => (
-            <div
-              key={h.id}
-              className="flex items-center px-4 py-2.5 border-b border-[var(--mc-border)] last:border-0 text-[13px] transition-colors hover:bg-[var(--mc-bg-surface-raised)]"
-            >
-              <span className="flex-1 font-medium">{h.id}</span>
-              <span className="font-data text-[12px] text-[var(--mc-text-muted)] mr-3">
-                {(h.world ?? '').replace('minecraft:', '')} · {Math.round(h.x)}, {Math.round(h.y)}, {Math.round(h.z)}
-              </span>
-              <Badge variant={h.visible ? 'moss' : 'neutral'} dot={h.visible} className="mr-3">
-                {h.visible ? 'visible' : 'hidden'}
-              </Badge>
-              <button
-                onClick={() => toggleVisible(h.id)}
-                className="flex items-center gap-1.5 text-[12px] px-2.5 py-1 rounded-[var(--radius)] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] mr-2 transition-colors hover:bg-[var(--mc-bg-surface)]"
-              >
-                {h.visible ? <EyeOff size={12} strokeWidth={2} /> : <Eye size={12} strokeWidth={2} />}
-                Toggle
-              </button>
-              <button
-                onClick={() => startEdit(h)}
-                className="flex items-center gap-1.5 text-[12px] px-2.5 py-1 rounded-[var(--radius)] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] mr-2 transition-colors hover:bg-[var(--mc-bg-surface)]"
-              >
-                <Pencil size={12} strokeWidth={2} />
-                Edit
-              </button>
-              <button
-                onClick={() => destroy(h.id)}
-                className="btn-pop flex items-center gap-1.5 text-[12px] px-2.5 py-1 rounded-[var(--radius)] bg-[var(--mc-ember-500)] text-white transition-colors hover:bg-[var(--mc-ember-600,var(--mc-ember-500))]"
-              >
-                <Trash2 size={12} strokeWidth={2} />
-                Delete
-              </button>
-            </div>
-          ))}
-        </Card>
-
-        <Card
-          title={editingId ? `Edit '${editingId}'` : 'Create hologram'}
-          icon={editingId ? Pencil : PlusCircle}
-          accent="purple"
-          padded
-          className="h-fit"
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <Panel
+          title="Placed holograms"
+          meta={`${holograms.length} HOLOGRAM${holograms.length === 1 ? '' : 'S'}`}
+          bodyClassName=""
         >
-          <form onSubmit={submit} className="flex flex-col gap-3">
+          {holograms.length === 0 ? (
+            <EmptyState code="NO HOLOGRAMS" className="pt-4">No holograms yet.</EmptyState>
+          ) : (
+            <Rows>
+              {holograms.map((h) => (
+                <Row
+                  key={h.id}
+                  columns="minmax(0,1fr) auto"
+                  className={editingId === h.id ? 'shadow-[inset_3px_0_0_var(--accent)]' : ''}
+                >
+                  <div className="min-w-0">
+                    <Callsign className="block truncate">{h.id}</Callsign>
+                    <Coords
+                      x={Math.round(h.x)}
+                      y={Math.round(h.y)}
+                      z={Math.round(h.z)}
+                      world={(h.world ?? '').replace('minecraft:', '')}
+                      className="text-[13px] text-ink-2"
+                    />
+                  </div>
+                  <RowAside>
+                    <Phase
+                      compact
+                      status={h.visible ? 'online' : 'offline'}
+                      label={h.visible ? 'Visible' : 'Hidden'}
+                      code={h.visible ? 'VIS' : 'HID'}
+                    />
+                    <button onClick={() => toggleVisible(h.id)} className="btn btn-ghost btn-sm">
+                      {h.visible ? 'Hide' : 'Show'}
+                    </button>
+                    <button onClick={() => startEdit(h)} className="btn btn-secondary btn-sm">
+                      Edit
+                    </button>
+                    <button onClick={() => destroy(h.id)} className="btn btn-danger btn-sm">
+                      Delete
+                    </button>
+                  </RowAside>
+                </Row>
+              ))}
+            </Rows>
+          )}
+        </Panel>
+
+        <Instrument label={editingId ? 'EDIT HOLOGRAM' : 'CREATE HOLOGRAM'} className="h-fit">
+          <form onSubmit={submit} className="flex flex-col gap-4">
+            <h2 className="section-title">{editingId ? `Edit '${editingId}'` : 'Create hologram'}</h2>
+
             {!editingId && (
-              <label className="flex flex-col gap-1 text-[12px] text-[var(--mc-text-secondary)]">
-                ID
+              <div>
+                <FieldHead htmlFor="holo-id" label="ID" fieldId="id" />
                 <input
+                  id="holo-id"
                   value={data.id}
                   onChange={(e) => setData('id', e.target.value)}
-                  className="font-data text-[13px] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] rounded-[8px] px-2.5 py-1.5 text-[var(--mc-text-primary)] outline-none transition-colors focus:border-[var(--mc-cyan-400)]"
+                  aria-invalid={!!errors.id}
+                  className="field field--sm mono"
                 />
-                {errors.id && <span className="text-[var(--mc-ember-500)]">{errors.id}</span>}
-              </label>
+                {errors.id && <p className="field-error">{errors.id}</p>}
+              </div>
             )}
 
-            <label className="flex flex-col gap-1 text-[12px] text-[var(--mc-text-secondary)]">
-              World
+            <div>
+              <FieldHead htmlFor="holo-world" label="World" fieldId="world" />
               <input
+                id="holo-world"
                 value={data.world}
                 onChange={(e) => setData('world', e.target.value)}
-                className="font-data text-[13px] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] rounded-[8px] px-2.5 py-1.5 text-[var(--mc-text-primary)] outline-none transition-colors focus:border-[var(--mc-cyan-400)]"
+                aria-invalid={!!errors.world}
+                className="field field--sm mono"
               />
-              {errors.world && <span className="text-[var(--mc-ember-500)]">{errors.world}</span>}
-            </label>
+              {errors.world && <p className="field-error">{errors.world}</p>}
+            </div>
 
             <div className="grid grid-cols-3 gap-2">
               {(['x', 'y', 'z'] as const).map((axis) => (
-                <label key={axis} className="flex flex-col gap-1 text-[12px] text-[var(--mc-text-secondary)]">
-                  {axis.toUpperCase()}
+                <div key={axis}>
+                  <FieldHead htmlFor={`holo-${axis}`} label={axis.toUpperCase()} />
                   <input
+                    id={`holo-${axis}`}
                     type="number"
                     value={data[axis]}
                     onChange={(e) => setData(axis, e.target.value)}
-                    className="font-data text-[13px] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] rounded-[8px] px-2.5 py-1.5 text-[var(--mc-text-primary)] outline-none transition-colors focus:border-[var(--mc-cyan-400)]"
+                    aria-invalid={!!errors[axis]}
+                    className="field field--sm mono"
                   />
-                  {errors[axis] && <span className="text-[var(--mc-ember-500)]">{errors[axis]}</span>}
-                </label>
+                  {errors[axis] && <p className="field-error">{errors[axis]}</p>}
+                </div>
               ))}
             </div>
 
-            <label className="flex items-center gap-2 text-[12px] text-[var(--mc-text-secondary)]">
+            <label className="flex items-center gap-2 text-sm">
               <input
                 type="checkbox"
                 checked={data.visible}
                 onChange={(e) => setData('visible', e.target.checked)}
-                className="accent-[var(--mc-cyan-500)]"
               />
               Visible
             </label>
 
-            <div className="flex flex-col gap-1.5">
-              <span className="text-[12px] text-[var(--mc-text-secondary)]">Lines</span>
+            <fieldset className="flex flex-col gap-2">
+              <legend className="field-label mb-2">Lines</legend>
               {data.lines.map((line, i) => (
-                <div key={i} className="flex gap-1.5">
+                <div key={i} className="flex gap-2">
                   <input
                     value={line}
                     onChange={(e) => setLine(i, e.target.value)}
-                    className="flex-1 font-data text-[13px] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] rounded-[8px] px-2.5 py-1.5 text-[var(--mc-text-primary)] outline-none transition-colors focus:border-[var(--mc-cyan-400)]"
+                    aria-label={`Line ${i + 1}`}
+                    className="field field--sm mono flex-1"
                   />
                   {data.lines.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() => removeLine(i)}
-                      className="px-2 rounded-[var(--radius)] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] text-[12px] transition-colors hover:bg-[var(--mc-bg-surface)]"
-                    >
-                      <X size={12} strokeWidth={2} />
+                    <button type="button" onClick={() => removeLine(i)} className="btn btn-ghost btn-sm">
+                      Remove
                     </button>
                   )}
                 </div>
               ))}
-              {errors.lines && <span className="text-[12px] text-[var(--mc-ember-500)]">{errors.lines}</span>}
-              <button
-                type="button"
-                onClick={addLine}
-                className="self-start flex items-center gap-1 text-[12px] text-[var(--mc-cyan-500)] transition-colors hover:text-[var(--mc-cyan-400)]"
-              >
-                <PlusCircle size={12} strokeWidth={2} />
+              {errors.lines && <p className="field-error">{errors.lines}</p>}
+              <button type="button" onClick={addLine} className="btn btn-ghost btn-sm self-start">
                 Add line
               </button>
-            </div>
+            </fieldset>
 
-            <div className="flex gap-2 mt-1">
-              <button
-                type="submit"
-                disabled={processing}
-                className="btn-pop flex-1 text-[13px] px-3 py-2 rounded-[var(--radius)] bg-[var(--mc-cyan-500)] text-[#0a1620] font-medium hover:bg-[var(--mc-cyan-400)] transition-colors disabled:opacity-50"
-              >
+            <div className="flex gap-2">
+              <SubmitButton pending={processing} pendingLabel="Saving" className="btn btn-primary flex-1">
                 {editingId ? 'Save' : 'Create'}
-              </button>
+              </SubmitButton>
               {editingId && (
-                <button
-                  type="button"
-                  onClick={startCreate}
-                  className="text-[13px] px-3 py-2 rounded-[var(--radius)] bg-[var(--mc-bg-surface-raised)] border border-[var(--mc-border-strong)] transition-colors hover:bg-[var(--mc-bg-surface)]"
-                >
+                <button type="button" onClick={startCreate} className="btn btn-secondary">
                   Cancel
                 </button>
               )}
             </div>
           </form>
-        </Card>
+        </Instrument>
       </div>
     </DashboardLayout>
   );

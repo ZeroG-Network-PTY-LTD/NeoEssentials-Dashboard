@@ -79,12 +79,7 @@ export default function DashboardLayout({ children }: PropsWithChildren) {
     if (!entry) return false;
     return write ? entry.canWrite : entry.canRead;
   };
-  // Mirrors EnsureAccountLinked's server-side gate exactly (admins exempt). Every /dashboard/*
-  // route already redirects to Profile for anyone failing this, so the nav below just needs to
-  // stay consistent with what's actually reachable rather than dead-ending on a redirect.
-  const isLinked = isAdmin || (!!user.mc_uuid && !!user.discord_id);
-
-  const nav: NavItem[] = !isLinked ? [] : [
+  const nav: NavItem[] = [
     { label: 'Overview', href: route('dashboard'), icon: LayoutGrid },
     { label: 'Players', href: route('dashboard.players.index'), icon: Users },
     { label: 'Economy', href: route('dashboard.economy.index'), icon: Coins },

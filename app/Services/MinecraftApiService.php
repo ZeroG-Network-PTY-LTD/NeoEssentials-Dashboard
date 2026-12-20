@@ -787,7 +787,7 @@ class MinecraftApiService
      * app's own Socialite OAuth2 exchange, never the mod's bot integration), resolve the
      * Minecraft account already linked to it in-game, if any. Returns null when the mod has
      * no link for this Discord ID yet (a brand-new Discord identity) — callers should leave
-     * mc_uuid/mc_username null in that case and fall back to the manual in-game link-code flow.
+     * mc_uuid/mc_username null in that case and fall back to a Minecraft login (MinecraftLoginController) to fill them in.
      */
     public function discordLinkLookup(string $discordId): ?array
     {
@@ -1152,30 +1152,82 @@ class MinecraftApiService
         return $this->delete("api/users/sessions/{$sessionId}");
     }
 
-    // --- Account linking (POST/GET /api/auth/link-minecraft/*, /api/auth/discord-status —
-    // this app has no mod-side dashboard session of its own, so every call here passes the
-    // Laravel user's own $modUsername explicitly; the mod resolves the target account by
-    // username instead of a session cookie, same API-key auth as everything else in this
-    // service. See docs/API.md's "AUTH*" note on these four routes.) -----------------------
+    // --- Minecraft-based dashboard login (docs/dashboard-login.md in the mod repo) ----------
+    //
+    // These are the only mod calls for the login flow. Each one acts as the SERVER caller (the
+    // paired API key as Bearer) and returns the mod's answer as ['status' => int, 'body' => array]
+    // without throwing on 4xx, because the status and the body's error code ARE the answer here
+    // (not_online, no_access, invalid_or_expired, ...). Only "could not reach the mod" and "the
+    // paired key was refused" throw MinecraftApiUnreachableException.
 
-    public function linkMinecraftStart(string $modUsername): array
+    /** POST /api/auth/link/redeem: spend the single-use token from the in-game /dashboard link. */
+    public function redeemLoginLink(string $token): array
     {
-        return $this->post('api/auth/link-minecraft/start', ['username' => $modUsername]);
+        return $this->authRequest('post', 'api/auth/link/redeem', ['token' => $token]);
     }
 
-    public function linkMinecraftStatus(string $modUsername): array
+    /** POST /api/auth/confirm/start: ask the player in game to confirm a website login. */
+    public function startLoginConfirmation(string $minecraftName, ?string $clientIp): array
     {
-        return $this->get('api/auth/link-minecraft/status', ['username' => $modUsername]);
+        return $this->authRequest('post', 'api/auth/confirm/start', array_filter([
+            'minecraftName' => $minecraftName,
+            'clientIp' => $clientIp,
+        ], fn ($v) => $v !== null));
     }
 
-    public function unlinkMinecraft(string $modUsername): array
+    /** GET /api/auth/confirm/status: pending, denied, expired, or the identity once confirmed (given once). */
+    public function loginConfirmationStatus(string $requestId): array
     {
-        return $this->post('api/auth/unlink-minecraft', ['username' => $modUsername]);
+        return $this->authRequest('get', 'api/auth/confirm/status', ['requestId' => $requestId]);
     }
 
-    public function accountDiscordStatus(string $modUsername): array
+    /**
+     * POST /api/auth/password as a server: sets or changes the password of the account with this
+     * Minecraft UUID. $currentPassword is required by the mod whenever the account already has one.
+     */
+    public function setAccountPassword(string $mcUuid, ?string $currentPassword, string $newPassword): array
     {
-        return $this->get('api/auth/discord-status', ['username' => $modUsername]);
+        return $this->authRequest('post', 'api/auth/password', array_filter([
+            'mcUuid' => $mcUuid,
+            'currentPassword' => $currentPassword,
+            'newPassword' => $newPassword,
+        ], fn ($v) => $v !== null && $v !== ''));
+    }
+
+    /** DELETE /api/auth/password as a server: back to Minecraft-only login. */
+    public function removeAccountPassword(string $mcUuid, ?string $currentPassword): array
+    {
+        return $this->authRequest('delete', 'api/auth/password', array_filter([
+            'mcUuid' => $mcUuid,
+            'currentPassword' => $currentPassword,
+        ], fn ($v) => $v !== null && $v !== ''));
+    }
+
+    /**
+     * @return array{status: int, body: array<string, mixed>}
+     *
+     * @throws MinecraftApiUnreachableException if the mod cannot be reached or refuses our key
+     */
+    private function authRequest(string $method, string $path, array $data): array
+    {
+        $token = $this->serviceToken();
+
+        try {
+            $response = Http::withToken($token)->timeout($this->timeout)
+                ->{$method}("{$this->baseUrl}/{$path}", $data);
+        } catch (\Throwable $e) {
+            Log::warning('Minecraft API unreachable during login call', ['path' => $path, 'error' => $e->getMessage()]);
+            $this->markReachable(false);
+            throw new MinecraftApiUnreachableException('Could not reach the Minecraft server API.');
+        }
+
+        if ($response->status() === 401) {
+            throw new MinecraftApiUnreachableException('Minecraft API rejected our paired API key.');
+        }
+
+        $this->markReachable(true);
+
+        return ['status' => $response->status(), 'body' => $response->json() ?? []];
     }
 
     // --- Homes / console -----------------------------------------------------
@@ -1270,47 +1322,29 @@ class MinecraftApiService
     }
 
     /**
-     * Change a mod-linked account's own password on the mod side, keeping it in sync with
-     * the local copy PasswordController also updates. The mod's /api/auth/change-password
-     * (see AuthenticationHandler::handleChangePassword in the mod repo) is session-cookie
-     * gated, not the paired service API key used everywhere else in this class — it only
-     * ever acts on "whoever is logged into this session," which is exactly what we want here
-     * (it also re-verifies $oldPassword itself), but it means we can't just reuse request()'s
-     * Bearer-token client. So this logs in fresh via authenticateUser() to mint a one-off
-     * session, then spends it immediately as a Cookie on the change-password call itself.
+     * Change the password of a mod account that has no Minecraft link (such as the mod's default
+     * "admin" account), keeping it in sync with the local copy PasswordController also updates.
+     * Uses the mod's server-caller form of POST /api/auth/password, naming the account by its
+     * mod username; the mod still checks $oldPassword itself. Minecraft-linked accounts use
+     * setAccountPassword() with their mcUuid instead.
      *
      * @throws MinecraftApiUnreachableException if the mod API can't be reached at all
      * @throws RuntimeException if the mod rejects the old password or the change itself
      */
     public function changePassword(string $modUsername, string $oldPassword, string $newPassword): array
     {
-        $login = $this->authenticateUser($modUsername, $oldPassword);
+        $answer = $this->authRequest('post', 'api/auth/password', [
+            'username' => $modUsername,
+            'currentPassword' => $oldPassword,
+            'newPassword' => $newPassword,
+        ]);
 
-        if (! ($login['success'] ?? false) || empty($login['sessionId'])) {
-            throw new RuntimeException($login['error'] ?? 'Minecraft API rejected the current password.');
+        if ($answer['status'] >= 400 || ! ($answer['body']['success'] ?? false)) {
+            throw new RuntimeException($answer['body']['message'] ?? $answer['body']['error']
+                ?? "Minecraft API returned an error ({$answer['status']}).");
         }
 
-        try {
-            $response = Http::timeout($this->timeout)
-                ->withHeaders(['Cookie' => "sessionId={$login['sessionId']}"])
-                ->post("{$this->baseUrl}/api/auth/change-password", [
-                    'oldPassword' => $oldPassword,
-                    'newPassword' => $newPassword,
-                ]);
-        } catch (\Throwable $e) {
-            Log::warning('Minecraft API unreachable during password change', ['username' => $modUsername, 'error' => $e->getMessage()]);
-            $this->markReachable(false);
-            throw new MinecraftApiUnreachableException('Could not reach the Minecraft server API to change the password.');
-        }
-
-        $this->markReachable(true);
-
-        $body = $response->json() ?? [];
-        if ($response->failed() || ! ($body['success'] ?? false)) {
-            throw new RuntimeException($body['error'] ?? "Minecraft API returned an error ({$response->status()}).");
-        }
-
-        return $body;
+        return $answer['body'];
     }
 
     // --- internals ---------------------------------------------------

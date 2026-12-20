@@ -86,6 +86,15 @@ class AppServiceProvider extends ServiceProvider
     {
         RateLimiter::for('commands-run', fn ($request) => Limit::perMinute(20)->by($request->user()?->id));
 
+        // Login routes (routes/auth.php), per visitor IP. These sit in front of the mod's own
+        // limits (confirm/start 5 per IP and 3 per name per minute) and LoginRequest's
+        // per-account limiter, so the mod is not the only line of defence.
+        RateLimiter::for('minecraft-login-start', fn ($request) => Limit::perMinute(5)->by($request->ip()));
+        // The browser polls every 2 seconds for up to 2 minutes (about 60 requests).
+        RateLimiter::for('minecraft-login-status', fn ($request) => Limit::perMinute(90)->by($request->ip()));
+        RateLimiter::for('minecraft-login-redeem', fn ($request) => Limit::perMinute(10)->by($request->ip()));
+        RateLimiter::for('login-password', fn ($request) => Limit::perMinute(20)->by($request->ip()));
+
         // Profile page 2FA management (routes/auth.php). Separate named limiters so each
         // action gets its own 6/minute budget per account; the throttle middleware prefixes
         // the key with the limiter name, so the budgets never mix.

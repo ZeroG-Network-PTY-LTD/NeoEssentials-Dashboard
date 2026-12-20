@@ -179,7 +179,7 @@ class InstallWizardLockTest extends TestCase
             ->assertInertia(fn (AssertableInertia $page) => $page->component('Install/Finish'));
 
         $this->withSession($session)->post(route('install.finish.run'))
-            ->assertRedirect(route('register'))
-            ->assertSessionHas('install_bootstrap_admin', true);
+            ->assertRedirect(route('login'))
+            ->assertSessionMissing('install_bootstrap_admin');
     }
 }

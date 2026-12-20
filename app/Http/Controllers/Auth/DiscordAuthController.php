@@ -16,9 +16,9 @@ use Laravel\Socialite\Facades\Socialite;
 
 /**
  * "Login with Discord" — this app performs the actual OAuth2 exchange (Socialite) and only ever
- * identifies/creates the dashboard account from it. It no longer decides dashboard access by
- * itself: whether a Discord-identified account can reach the dashboard is EnsureAccountLinked's
- * job (requires mc_uuid too, linked separately via the Profile page's in-game-code flow).
+ * identifies/creates the dashboard account from it. Discord is an optional extra way in (and an
+ * optional link on the Profile page); nothing requires it, and no Minecraft link is required
+ * either. The main login is Minecraft (MinecraftLoginController).
  */
 class DiscordAuthController extends Controller
 {
@@ -48,22 +48,21 @@ class DiscordAuthController extends Controller
     }
 
     /**
-     * Refuses to disconnect if this account has no other way to log back in — an account
-     * created via handleLogin() (guest "Login with Discord", never registered a real password)
-     * gets a random unusable password and placeholder "{discordId}@discord.oauth" email; if it
-     * also has no mod_username (never linked a mod dashboard account, whose local password copy
-     * IS the real one the user just typed — see LoginRequest::mirrorModUser()), nulling
-     * discord_id here would permanently lock it out, since PasswordController::update requires
-     * knowing the current (random, unknown) password to set a new one.
+     * Refuses to disconnect if this account has no other way to log back in. An account
+     * created via handleLogin() (guest "Login with Discord") gets a random unusable password and
+     * placeholder "{discordId}@discord.oauth" email; if it also has no Minecraft link (mc_uuid
+     * or mod_username), nulling discord_id here would permanently lock it out, since
+     * PasswordController::update requires knowing the current (random, unknown) password.
+     * Accounts with a Minecraft link can always log in with Minecraft, so they may disconnect.
      */
     public function disconnect(): RedirectResponse
     {
         $user = Auth::user();
 
-        if ($user->mod_username === null && $user->email === "{$user->discord_id}@discord.oauth") {
+        if ($user->mod_username === null && $user->mc_uuid === null && $user->email === "{$user->discord_id}@discord.oauth") {
             return redirect()->route('profile.edit')->with('error',
-                'This account has no other way to log in yet: link a Minecraft account or '.
-                'contact an admin to set a password before disconnecting Discord.');
+                'This account has no other way to log in yet. Log in with Minecraft once '.
+                '(type /dashboard in game) before disconnecting Discord.');
         }
 
         $user->forceFill(['discord_id' => null])->save();
@@ -103,11 +102,9 @@ class DiscordAuthController extends Controller
                     'auto-registration is disabled. Ask an admin to create one for you.');
             }
 
-            // Defaults to 'moderator' (User::booted()) — Discord login never grants
-            // admin on its own; that's earned via ConfigService::resolveLocalRole()
-            // once this account links a Minecraft account with the right permission
-            // node (see EnsureAccountLinked). The only auto-admin path is the account
-            // created right after finishing /install (RegisteredUserController::store).
+            // Defaults to 'moderator' (User::booted()). Discord login never grants admin
+            // on its own; that comes from a Minecraft login, where the mod says who is
+            // ADMIN (MinecraftLoginService::userFromIdentity()).
             $user = User::create([
                 'name' => $discordId,
                 'email' => $discordId.'@discord.oauth',
@@ -161,8 +158,8 @@ class DiscordAuthController extends Controller
      * /api/discord/link-lookup, so mc_uuid/mc_username get populated automatically for anyone
      * who already linked in-game — same end result the config/migration/User comments already
      * describe. Returns an empty array (leaves mc_uuid/mc_username untouched) if the mod has
-     * no link yet or isn't reachable; the manual in-game link-code flow
-     * (ProfileController::minecraftLinkStatus) remains the fallback for those accounts.
+     * no link yet or isn't reachable; a Minecraft login (MinecraftLoginController)
+     * fills them in for those accounts.
      */
     private function resolveMinecraftLink(string $discordId): array
     {

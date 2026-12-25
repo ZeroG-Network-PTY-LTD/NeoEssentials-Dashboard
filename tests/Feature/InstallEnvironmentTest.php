@@ -295,4 +295,30 @@ class InstallEnvironmentTest extends TestCase
 
         $this->assertStringStartsWith('http://', url('/dashboard'));
     }
+
+    public function test_writing_env_keeps_backslashes_in_a_windows_sqlite_path(): void
+    {
+        // The wizard writes database_path('database.sqlite'), which on Windows is full of
+        // backslashes. preg_replace used to eat one of each escaped pair, leaving "\A"-style
+        // sequences that phpdotenv refuses ("unexpected escape sequence"), so the next page 500'd.
+        $path = 'D:\\Games\\Minecraft Mod Development\\Dashboard\\database\\database.sqlite';
+        // Only replacing a line that is already there went wrong; appending was fine.
+        File::append($this->envDir.DIRECTORY_SEPARATOR.'.env', "\nDB_DATABASE=laravel\n");
+
+        app(InstallService::class)->writeEnv(['DB_DATABASE' => $path]);
+
+        $parsed = \Dotenv\Dotenv::parse(File::get($this->envDir.DIRECTORY_SEPARATOR.'.env'));
+        $this->assertSame($path, $parsed['DB_DATABASE']);
+    }
+
+    public function test_writing_env_keeps_dollar_signs_and_backslashes_in_a_password(): void
+    {
+        $password = 'p$1 se\\cret$&';
+        File::append($this->envDir.DIRECTORY_SEPARATOR.'.env', "\nDB_PASSWORD=old\n");
+
+        app(InstallService::class)->writeEnv(['DB_PASSWORD' => $password]);
+
+        $parsed = \Dotenv\Dotenv::parse(File::get($this->envDir.DIRECTORY_SEPARATOR.'.env'));
+        $this->assertSame($password, $parsed['DB_PASSWORD']);
+    }
 }

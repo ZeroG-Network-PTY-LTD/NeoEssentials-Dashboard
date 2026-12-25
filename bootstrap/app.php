@@ -44,7 +44,6 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
         $middleware->alias([
-            'account.linked' => \App\Http\Middleware\EnsureAccountLinked::class,
             'install.locked' => \App\Http\Middleware\BlockInstallWhenInstalled::class,
             'two-factor.required' => \App\Http\Middleware\EnsureTwoFactorEnabled::class,
         ]);

@@ -218,12 +218,10 @@ class InstallController extends Controller
 
         $this->install->finish();
         $request->session()->forget('install_api_connected');
-        // Consumed once by RegisteredUserController::store() — the only remaining
-        // "first account is admin" shortcut, scoped to the registration that
-        // immediately follows finishing this wizard.
-        $request->session()->put('install_bootstrap_admin', true);
 
-        return redirect()->route('register')
-            ->with('success', 'Setup complete. Create your account below. Since this is a fresh install, the first account becomes admin automatically.');
+        // No sign-up any more: the first admin logs in with Minecraft (the mod says who is
+        // ADMIN), see MinecraftLoginService::userFromIdentity().
+        return redirect()->route('login')
+            ->with('status', 'Setup complete. Log in with Minecraft: type your name below and confirm in game, or type /dashboard in game for a login link. A player the mod knows as an admin gets the admin role.');
     }
 }

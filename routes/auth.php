@@ -5,26 +5,31 @@ use App\Http\Controllers\Auth\ConfirmablePasswordController;
 use App\Http\Controllers\Auth\DiscordAuthController;
 use App\Http\Controllers\Auth\EmailVerificationNotificationController;
 use App\Http\Controllers\Auth\EmailVerificationPromptController;
+use App\Http\Controllers\Auth\MinecraftLoginController;
 use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
-use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\Auth\TwoFactorAuthenticationController;
 use App\Http\Controllers\Auth\TwoFactorChallengeController;
 use App\Http\Controllers\Auth\VerifyEmailController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
-    Route::get('register', [RegisteredUserController::class, 'create'])
-        ->name('register');
-
-    Route::post('register', [RegisteredUserController::class, 'store'])
-        ->middleware('throttle:6,1');
-
     Route::get('login', [AuthenticatedSessionController::class, 'create'])
         ->name('login');
 
-    Route::post('login', [AuthenticatedSessionController::class, 'store']);
+    // Per-IP line in front of LoginRequest's own per-account limiter.
+    Route::post('login', [AuthenticatedSessionController::class, 'store'])
+        ->middleware('throttle:login-password');
+
+    // Log in with Minecraft, from the website: ask the player to confirm in game, then poll.
+    Route::post('login/minecraft/start', [MinecraftLoginController::class, 'start'])
+        ->middleware('throttle:minecraft-login-start')
+        ->name('login.minecraft.start');
+
+    Route::get('login/minecraft/status', [MinecraftLoginController::class, 'status'])
+        ->middleware('throttle:minecraft-login-status')
+        ->name('login.minecraft.status');
 
     Route::get('auth/discord/redirect', [DiscordAuthController::class, 'redirect'])
         ->name('discord.redirect');
@@ -49,6 +54,12 @@ Route::middleware('guest')->group(function () {
     Route::post('reset-password', [NewPasswordController::class, 'store'])
         ->name('password.store');
 });
+
+// The link from the in-game /dashboard command. Reachable whether or not someone is already
+// signed in on this browser; the token (single use, 5 minutes, checked by the mod) is the proof.
+Route::get('login/minecraft', [MinecraftLoginController::class, 'redeem'])
+    ->middleware('throttle:minecraft-login-redeem')
+    ->name('login.minecraft.redeem');
 
 // Reachable regardless of auth state — Discord's OAuth2 redirect_uri must be
 // one fixed URL registered in the Developer Portal, shared by both the guest

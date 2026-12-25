@@ -2,9 +2,10 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Exceptions\MinecraftLoginException;
 use App\Models\User;
-use App\Services\ConfigService;
 use App\Services\MinecraftApiService;
+use App\Services\MinecraftLoginService;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -37,6 +38,10 @@ class LoginRequest extends FormRequest
     }
 
     /**
+     * Password login. The 'login' field takes the Minecraft name (or dashboard account name)
+     * and the password the player set in Settings. Players who never set one log in with
+     * Minecraft instead (MinecraftLoginController); the mod refuses them here.
+     *
      * Authenticate against the mod's own /api/auth/login first — that's the
      * source of truth for dashboard accounts (admin, dashboard-service, any user
      * created via the mod's user-management UI). A successful API check mirrors
@@ -138,30 +143,25 @@ class LoginRequest extends FormRequest
 
     /**
      * Create or update the local mirror of a mod dashboard account after a
-     * successful API login. Stores a local bcrypt copy of the just-verified
-     * password (not the mod's own hash, which uses a different scheme) purely so
-     * Auth::attempt() can succeed locally later if the API is down.
+     * successful API login (same upsert the Minecraft login uses, see
+     * MinecraftLoginService::userFromIdentity()). Also stores a local bcrypt copy of the
+     * just-verified password (not the mod's own hash, which uses a different scheme) purely
+     * so the local fallback above can succeed later if the API is down.
      */
     private function mirrorModUser(array $modUser, string $password): User
     {
-        // Deliberately re-resolves via the mod's own permission node rather than trusting
-        // the coarse dashboard-account role tier — see ConfigService::resolveLocalRole().
-        $role = app(ConfigService::class)->resolveLocalRole($modUser['username']);
-
-        // Mass assignment ($fillable) deliberately excludes 'mod_username' and 'role' —
-        // same reasoning as the class doc comment on User: only ever set directly by
-        // trusted server-side code, never from a request payload. updateOrCreate()'s
-        // create()/update() calls go through fill(), which would silently drop both, so
-        // set them by direct property assignment instead.
-        $user = User::where('mod_username', $modUser['username'])->first() ?? new User();
-        $user->mod_username = $modUser['username'];
-        $user->name = $modUser['username'];
-        $user->email = $modUser['email'] ?: $modUser['username'].'@mod.local';
-        $user->password = bcrypt($password);
-        $user->role = $role;
-        $user->save();
-
-        return $user;
+        try {
+            return app(MinecraftLoginService::class)->userFromIdentity([
+                'username' => $modUser['username'],
+                'mcUuid' => $modUser['mcUuid'] ?? null,
+                'mcUsername' => $modUser['mcUsername'] ?? null,
+                'role' => $modUser['role'] ?? null,
+                // They just logged in with a password, so the account has one.
+                'hasPassword' => true,
+            ], $modUser['email'] ?? null, $password);
+        } catch (MinecraftLoginException $e) {
+            throw ValidationException::withMessages(['login' => $e->getMessage()]);
+        }
     }
 
     /**

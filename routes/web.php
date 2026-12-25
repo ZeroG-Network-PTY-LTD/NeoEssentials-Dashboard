@@ -10,6 +10,7 @@ use App\Http\Controllers\HologramsController;
 use App\Http\Controllers\IpBansController;
 use App\Http\Controllers\JailsController;
 use App\Http\Controllers\KitsController;
+use App\Http\Controllers\MinecraftPasswordController;
 use App\Http\Controllers\PermissionsController;
 use App\Http\Controllers\PlayerController;
 use App\Http\Controllers\PlayerProfileController;
@@ -29,7 +30,6 @@ require __DIR__.'/webhooks.php';
 Route::get('/', function () {
     return Inertia::render('Welcome', [
         'canLogin' => Route::has('login'),
-        'canRegister' => Route::has('register'),
         'laravelVersion' => Application::VERSION,
         'phpVersion' => PHP_VERSION,
     ]);
@@ -129,20 +129,23 @@ Route::middleware('auth')->group(function () {
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 
-    Route::post('/profile/minecraft-link/start', [ProfileController::class, 'minecraftLinkStart'])->name('profile.minecraft-link.start');
-    Route::get('/profile/minecraft-link/status', [ProfileController::class, 'minecraftLinkStatus'])->name('profile.minecraft-link.status');
-    Route::post('/profile/minecraft-link/unlink', [ProfileController::class, 'minecraftLinkUnlink'])->name('profile.minecraft-link.unlink');
-    Route::get('/profile/discord-status', [ProfileController::class, 'discordStatus'])->name('profile.discord-status');
+
+    // Dashboard password for Minecraft accounts: optional, only for logging in while not in
+    // game. Set/change/remove all go to the mod (it owns the password).
+    Route::put('/profile/minecraft-password', [MinecraftPasswordController::class, 'update'])
+        ->middleware('throttle:6,1')->name('profile.minecraft-password.update');
+    Route::delete('/profile/minecraft-password', [MinecraftPasswordController::class, 'destroy'])
+        ->middleware('throttle:6,1')->name('profile.minecraft-password.destroy');
 });
 
-// All dashboard routes require an authenticated, verified user with both a linked Minecraft
-// account and a linked Discord account (EnsureAccountLinked — admins exempt, see its docblock).
+// All dashboard routes require an authenticated user (signed in through Minecraft, a password
+// or Discord; nothing needs to be linked first).
 // The `can:` gates below are defined in AppServiceProvider::registerDashboardGates() against this
 // app's own admin/moderator role (see App\Models\User) — not the mod's own
 // dashboard account roles, which are a separate thing managed under /users.
 // two-factor.required (EnsureTwoFactorEnabled) sends admins without confirmed 2FA to the
 // Profile page to set it up first; moderators are not forced.
-Route::middleware(['auth', 'verified', 'account.linked', 'two-factor.required'])->prefix('dashboard')->group(function () {
+Route::middleware(['auth', 'verified', 'two-factor.required'])->prefix('dashboard')->group(function () {
 
     // Named 'dashboard' (not 'dashboard.index') because AuthenticatedSessionController
     // redirects here via route('dashboard') after login — keep this name if you
@@ -281,7 +284,7 @@ Route::middleware(['auth', 'verified', 'account.linked', 'two-factor.required'])
 
         // Filing a report is open to any logged-in dashboard user — matches the in-game
         // /report command, whose permission node is granted to every player by default.
-        // Only guarded by the outer auth/verified/account.linked middleware above.
+        // Only guarded by the outer auth/verified middleware above.
         Route::get('/report', [ReportsController::class, 'create'])->name('reports.create');
         Route::post('/reports', [ReportsController::class, 'store'])->name('reports.store');
 

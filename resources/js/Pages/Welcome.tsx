@@ -1,13 +1,8 @@
 import { PageProps } from '@/types';
-import { Head, Link, useForm } from '@inertiajs/react';
-import { FormEventHandler } from 'react';
+import { Head, Link } from '@inertiajs/react';
 import Panel from '@/Components/Home/Panel';
 import PageHeader from '@/Components/Home/PageHeader';
-import DiscordAuthButton from '@/Components/DiscordAuthButton';
 import PlayerRender from '@/Components/PlayerRender';
-import InputLabel from '@/Components/InputLabel';
-import TextInput from '@/Components/TextInput';
-import InputError from '@/Components/InputError';
 import PublicLayout from '@/Layouts/PublicLayout';
 import {
     ChartBand,
@@ -17,7 +12,6 @@ import {
     Rows,
     SkinFrame,
     Slug,
-    SubmitButton,
 } from '@/Components/Station';
 
 const features = [
@@ -60,29 +54,9 @@ const features = [
 ];
 
 export default function Welcome({ auth }: PageProps) {
-    const { data, setData, post, processing, errors, reset } = useForm({
-        login: '',
-        password: '',
-        remember: false as boolean,
-    });
-
-    // Mirrors EnsureAccountLinked/DashboardLayout's own check: a non-admin who
-    // isn't fully linked yet gets redirected to Profile the moment they hit
-    // /dashboard anyway, so the button here says where they're actually going
-    // instead of always claiming "Dashboard".
-    const isAdmin = auth.user?.role === 'admin';
-    const isLinked = isAdmin || (!!auth.user?.mc_uuid && !!auth.user?.discord_id);
-    const homeDestination = isLinked ? route('dashboard') : route('profile.edit');
-    const homeLabel = isLinked ? 'Dashboard' : 'Profile';
-    const homeCta = isLinked ? 'Open dashboard' : 'Go to profile';
-
-    const submitLogin: FormEventHandler = (e) => {
-        e.preventDefault();
-
-        post(route('login'), {
-            onFinish: () => reset('password'),
-        });
-    };
+    const homeDestination = route('dashboard');
+    const homeLabel = 'Dashboard';
+    const homeCta = 'Open dashboard';
 
     return (
         <PublicLayout
@@ -94,11 +68,8 @@ export default function Welcome({ auth }: PageProps) {
                     </Link>
                 ) : (
                     <>
-                        <Link href={route('login')} className="btn btn-ghost btn-sm">
+                        <Link href={route('login')} className="btn btn-primary btn-sm">
                             Log in
-                        </Link>
-                        <Link href={route('register')} className="btn btn-primary btn-sm">
-                            Register
                         </Link>
                     </>
                 )
@@ -126,10 +97,10 @@ export default function Welcome({ auth }: PageProps) {
                     </p>
                     <div className="mt-auto pt-6">
                         <Link
-                            href={auth.user ? homeDestination : route('register')}
+                            href={auth.user ? homeDestination : route('login')}
                             className="btn btn-primary btn-block"
                         >
-                            {auth.user ? homeCta : 'Get started'}{' '}
+                            {auth.user ? homeCta : 'Log in'}{' '}
                             <span className="btn-glyph" aria-hidden="true">→</span>
                         </Link>
                     </div>
@@ -173,54 +144,17 @@ export default function Welcome({ auth }: PageProps) {
                 ) : (
                     <Instrument label="SIGN IN" className="flex h-full flex-col">
                         <h2 className="section-title">Sign in</h2>
-                        <form onSubmit={submitLogin} className="mt-4 flex flex-1 flex-col">
-                            <div>
-                                <InputLabel htmlFor="home-login" value="Email or Minecraft username" />
-                                <TextInput
-                                    id="home-login"
-                                    type="text"
-                                    name="login"
-                                    value={data.login}
-                                    className="mt-1.5 block w-full"
-                                    autoComplete="username"
-                                    aria-invalid={!!errors.login}
-                                    onChange={(e) => setData('login', e.target.value)}
-                                />
-                                <InputError message={errors.login} className="mt-1.5" />
-                            </div>
-
-                            <div className="mt-4">
-                                <InputLabel htmlFor="home-password" value="Password" />
-                                <TextInput
-                                    id="home-password"
-                                    type="password"
-                                    name="password"
-                                    value={data.password}
-                                    className="mt-1.5 block w-full"
-                                    autoComplete="current-password"
-                                    aria-invalid={!!errors.password}
-                                    onChange={(e) => setData('password', e.target.value)}
-                                />
-                                <InputError message={errors.password} className="mt-1.5" />
-                            </div>
-
-                            <div className="mt-2 text-right">
-                                <Link href={route('password.request')} className="link text-sm">
-                                    Forgot your password?
-                                </Link>
-                            </div>
-
-                            <div className="mt-auto pt-5">
-                                <SubmitButton
-                                    pending={processing}
-                                    pendingLabel="Logging in"
-                                    className="btn btn-primary btn-block"
-                                >
-                                    Log in
-                                </SubmitButton>
-                            </div>
-                        </form>
-                        <DiscordAuthButton label="Continue with Discord" />
+                        <p className="mt-4 text-ink-2">
+                            Log in with your Minecraft name and confirm in game. No sign-up
+                            and no password needed. Type <span className="mono text-ink">/dashboard</span>{' '}
+                            in game for a login link instead.
+                        </p>
+                        <div className="mt-auto pt-6">
+                            <Link href={route('login')} className="btn btn-primary btn-block">
+                                Log in with Minecraft{' '}
+                                <span className="btn-glyph" aria-hidden="true">→</span>
+                            </Link>
+                        </div>
                     </Instrument>
                 )}
             </div>

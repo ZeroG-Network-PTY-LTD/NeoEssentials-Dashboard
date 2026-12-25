@@ -75,10 +75,8 @@ class UserFactory extends Factory
     }
 
     /**
-     * Has both mc_uuid and discord_id set — required by EnsureAccountLinked for any non-admin
-     * user to reach a /dashboard/* route. Admin-factory users don't need this (the middleware
-     * exempts them), but every moderator/default-role user hitting a dashboard route in a test
-     * does.
+     * Has both mc_uuid and discord_id set (a fully linked account). No route needs this any
+     * more (the link gate is gone); kept for tests that want a user with both links.
      */
     public function linked(): static
     {

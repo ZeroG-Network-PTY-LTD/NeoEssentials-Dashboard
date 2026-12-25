@@ -51,7 +51,11 @@ trait WritesEnvFile
         $line = "{$key}={$formatted}";
 
         if (preg_match("/^{$key}=.*$/m", $contents)) {
-            return preg_replace("/^{$key}=.*$/m", $line, $contents);
+            // A callback, not a replacement string: preg_replace reads "\\" and "$1" in the
+            // replacement, which turned an escaped Windows path ("D:\\ADrive...") back into
+            // "D:\ADrive...", an escape sequence .env can't parse, and would mangle a password
+            // containing "$" or "\".
+            return preg_replace_callback("/^{$key}=.*$/m", fn () => $line, $contents);
         }
 
         return rtrim($contents)."\n{$line}\n";
